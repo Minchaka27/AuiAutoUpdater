@@ -42,6 +42,15 @@ export const fr: Record<string, string> = {
     'Réduisez la fenêtre dans la zone de notification pour garder AuiUpdater actif en arrière-plan, ou quittez complètement l’application.',
   'app.closeDialogMinimize': 'Réduire dans la zone de notification',
   'app.closeDialogQuit': 'Tout fermer',
+  'app.interruptedTitle': 'Opération précédente interrompue',
+  'app.interruptedBody':
+    'AuiUpdater a été fermé pendant une installation ou une restauration précédente. Des dossiers temporaires résiduels ont été détectés : {paths}. Ne les supprimez pas pour le moment : vérifiez d’abord la vue Sauvegardes et vos dossiers de jeu. Consultez la vue Journaux pour plus de détails.',
+
+  // Repli en cas de plantage (components/ErrorBoundary.tsx).
+  'errorBoundary.title': 'L’interface a planté',
+  'errorBoundary.body':
+    'Une erreur inattendue est survenue lors de l’affichage de l’interface. Vos dossiers de jeu et vos sauvegardes n’ont pas été touchés. Rechargez l’interface, et consultez la vue Journaux si le problème persiste.',
+  'errorBoundary.reload': 'Recharger l’interface',
 
   // Barre latérale.
   'sidebar.tagline': 'Addons WoW, simplement.',
@@ -140,7 +149,8 @@ export const fr: Record<string, string> = {
   'appUpdate.downloadingUnknown': 'Téléchargement de la mise à jour…',
   'appUpdate.installError': 'La mise à jour n’a pas pu être installée',
   'appUpdate.installStarted': 'Installation de la version {version}… AuiUpdater va redémarrer.',
-  'appUpdate.previewNotice': 'Mode aperçu web : les mises à jour de l’application sont désactivées.',
+  'appUpdate.previewNotice':
+    'Mode aperçu web : les mises à jour de l’application sont désactivées.',
 
   // Vue de jeu (installation / mise à jour d'une version).
   'game.subtitle': 'Installer ou mettre à jour atrocityUI pour World of Warcraft {flavor}.',
@@ -208,8 +218,10 @@ export const fr: Record<string, string> = {
   'game.confirmBodyStrong': 'World of Warcraft {flavor}',
   'game.priorBackup': 'Sauvegarde préalable',
   'game.versionDetectedInArchive': 'détectée dans l’archive',
-  'game.confirmWarning': 'Une sauvegarde de l’installation actuelle sera créée avant l’installation.',
-  'game.confirmWarningWowOpen': 'WoW est actuellement détecté comme ouvert : fermez-le avant de continuer.',
+  'game.confirmWarning':
+    'Une sauvegarde de l’installation actuelle sera créée avant l’installation.',
+  'game.confirmWarningWowOpen':
+    'WoW est actuellement détecté comme ouvert : fermez-le avant de continuer.',
   'game.confirmWarningWowClosed': 'Assurez-vous que World of Warcraft est fermé.',
 
   // Vue sauvegardes.
@@ -246,6 +258,7 @@ export const fr: Record<string, string> = {
   'logs.emptyTitle': 'Aucune entrée de journal',
   'logs.emptyFilterBody': 'Aucune entrée ne correspond au filtre.',
   'logs.emptyBody': 'Les événements apparaîtront ici après actualisation.',
+  'logs.fileLocation': 'Fichier journal persistant : {path}',
 
   // Vue paramètres.
   'settings.title': 'Paramètres',
@@ -276,7 +289,8 @@ export const fr: Record<string, string> = {
   'settings.intervalHint': '0 désactive la vérification automatique.',
   'settings.preferences': 'Préférences',
   'settings.notificationsLabel': 'Notifications',
-  'settings.notificationsDesc': 'Afficher une notification lorsqu’une nouvelle version est disponible.',
+  'settings.notificationsDesc':
+    'Afficher une notification lorsqu’une nouvelle version est disponible.',
   'settings.launchOnStartupLabel': 'Lancer au démarrage',
   'settings.launchOnStartupDesc': 'Ouvrir AuiUpdater automatiquement au démarrage de Windows.',
   'settings.retentionLabel': 'Rétention des sauvegardes',
@@ -290,7 +304,8 @@ export const fr: Record<string, string> = {
   'settings.saveSuccess': 'Paramètres enregistrés.',
   'settings.errorInterval': 'Entrez un nombre entier entre 0 et 10 080 minutes.',
   'settings.errorRetain': 'Entrez un nombre entier entre 1 et 50.',
-  'settings.errorManifestHttps': 'La source doit utiliser HTTPS (localhost est accepté pour les tests).',
+  'settings.errorManifestHttps':
+    'La source doit utiliser HTTPS (localhost est accepté pour les tests).',
   'settings.errorManifestCredentials': 'Les identifiants dans l’URL sont interdits.',
   'settings.errorManifestInvalid': 'L’URL de la source des versions est invalide.',
 
@@ -302,7 +317,8 @@ export const fr: Record<string, string> = {
     'Aperçu web : validation fictive. Lancez l’application Tauri pour valider un dossier réel.',
   'preview.hashUnavailable': 'indisponible en aperçu',
   'preview.inspectFake': 'Aperçu web : inspection fictive, aucun fichier n’a été analysé.',
-  'preview.logsFake': 'Aperçu web : journaux fictifs affichés pour le développement de l’interface.',
+  'preview.logsFake':
+    'Aperçu web : journaux fictifs affichés pour le développement de l’interface.',
   'preview.logWarningExample': 'Exemple d’avertissement (donnée fictive).',
   'preview.logErrorExample': 'Exemple d’erreur (donnée fictive).',
   'preview.pickFolderUnavailable':

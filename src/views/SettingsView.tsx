@@ -7,7 +7,15 @@ import { errorMessage } from '../lib/format';
 import { isLocalHttpUrl } from '../lib/url';
 import { useI18n, type TranslateFn } from '../i18n';
 import { Button } from '../components/Button';
-import { Badge, Card, ErrorBanner, Field, PageHeader, SkeletonLines, Toggle } from '../components/ui';
+import {
+  Badge,
+  Card,
+  ErrorBanner,
+  Field,
+  PageHeader,
+  SkeletonLines,
+  Toggle,
+} from '../components/ui';
 import { useToast } from '../components/Toast';
 
 interface SettingsViewProps {
@@ -111,7 +119,10 @@ export function SettingsView({ settings, loading, error, onSaved, onReload }: Se
 
   const errors = useMemo(() => validate(form, t), [form, t]);
   const hasErrors = Object.keys(errors).length > 0;
-  const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(toForm(settings)), [form, settings]);
+  const dirty = useMemo(
+    () => JSON.stringify(form) !== JSON.stringify(toForm(settings)),
+    [form, settings],
+  );
 
   const set = <K extends keyof SettingsForm>(key: K, value: SettingsForm[K]) => {
     setForm((current) => {
@@ -121,7 +132,10 @@ export function SettingsView({ settings, loading, error, onSaved, onReload }: Se
     });
   };
 
-  const browse = async (key: 'retailPath' | 'foreverPath' | 'backupRoot' | 'downloadsPath', title: string) => {
+  const browse = async (
+    key: 'retailPath' | 'foreverPath' | 'backupRoot' | 'downloadsPath',
+    title: string,
+  ) => {
     try {
       const selected = await pickFolder(title);
       if (selected) set(key, selected);
@@ -171,7 +185,13 @@ export function SettingsView({ settings, loading, error, onSaved, onReload }: Se
         actions={
           <>
             {dirty && <Badge variant="warning">{t('settings.unsavedChanges')}</Badge>}
-            <Button variant="ghost" size="sm" icon={<RotateCcw size={15} />} disabled={!dirty || saving} onClick={reset}>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<RotateCcw size={15} />}
+              disabled={!dirty || saving}
+              onClick={reset}
+            >
               {t('settings.reset')}
             </Button>
             <Button
@@ -189,10 +209,18 @@ export function SettingsView({ settings, loading, error, onSaved, onReload }: Se
       />
 
       {error && !settings && (
-        <ErrorBanner title={t('settings.loadError')} message={error} onRetry={() => void onReload()} />
+        <ErrorBanner
+          title={t('settings.loadError')}
+          message={error}
+          onRetry={() => void onReload()}
+        />
       )}
       {saveError && (
-        <ErrorBanner title={t('settings.saveError')} message={saveError} onDismiss={() => setSaveError(null)} />
+        <ErrorBanner
+          title={t('settings.saveError')}
+          message={saveError}
+          onDismiss={() => setSaveError(null)}
+        />
       )}
 
       <Card>
@@ -277,7 +305,11 @@ export function SettingsView({ settings, loading, error, onSaved, onReload }: Se
 
       <Card>
         <h2 className="card-title">{t('common.updates')}</h2>
-        <Field label={t('settings.sourceLabel')} hint={t('settings.sourceHint')} error={errors.manifestUrl}>
+        <Field
+          label={t('settings.sourceLabel')}
+          hint={t('settings.sourceHint')}
+          error={errors.manifestUrl}
+        >
           <input
             className="input mono"
             type="text"
@@ -316,7 +348,11 @@ export function SettingsView({ settings, loading, error, onSaved, onReload }: Se
           checked={form.launchOnStartup}
           onChange={(value) => set('launchOnStartup', value)}
         />
-        <Field label={t('settings.retentionLabel')} hint={t('settings.retentionHint')} error={errors.retainBackups}>
+        <Field
+          label={t('settings.retentionLabel')}
+          hint={t('settings.retentionHint')}
+          error={errors.retainBackups}
+        >
           <input
             className="input"
             type="number"

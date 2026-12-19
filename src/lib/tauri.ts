@@ -22,6 +22,7 @@ import type {
   Flavor,
   GameStatus,
   InstallResult,
+  InterruptedOperation,
   LogEntry,
   RestoreResult,
   Settings,
@@ -244,8 +245,29 @@ export function readLogs(): Promise<LogEntry[]> {
   ]);
 }
 
-export function checkForUpdates(sourceUrl: string): Promise<UpdateCheckResult> {
-  return call<UpdateCheckResult>('check_for_updates', { manifestUrl: sourceUrl }, null);
+/**
+ * Absolute path of the persistent log file, or null in web preview mode
+ * (there is no backend file to point at).
+ */
+export function getLogFilePath(): Promise<string | null> {
+  return call<string | null>('log_file_path', undefined, () => null);
+}
+
+/**
+ * Temporary folders left in the game folders by an operation interrupted by
+ * a crash during a previous session. Detection only: nothing is deleted.
+ */
+export function checkInterruptedOperations(): Promise<InterruptedOperation[]> {
+  return call<InterruptedOperation[]>('interrupted_operations', undefined, () => []);
+}
+
+/**
+ * Runs a version check against the given source. `notify` controls the
+ * Windows toast: manual checks from the dashboard pass false (the result is
+ * already displayed in the interface), the background scheduler notifies.
+ */
+export function checkForUpdates(sourceUrl: string, notify = false): Promise<UpdateCheckResult> {
+  return call<UpdateCheckResult>('check_for_updates', { manifestUrl: sourceUrl, notify }, null);
 }
 
 /**

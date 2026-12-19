@@ -174,7 +174,10 @@ export function SkeletonLines({ count = 3 }: { count?: number }) {
   return (
     <div className="skeleton-stack" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className={cx('skeleton', 'skeleton-line', index === count - 1 && 'short')} />
+        <div
+          key={index}
+          className={cx('skeleton', 'skeleton-line', index === count - 1 && 'short')}
+        />
       ))}
     </div>
   );

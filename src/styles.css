@@ -46,8 +46,7 @@ body {
   color: var(--text);
   background:
     radial-gradient(1100px 500px at 85% -10%, rgba(224, 168, 60, 0.07), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(91, 157, 249, 0.05), transparent 60%),
-    var(--bg);
+    radial-gradient(900px 500px at -10% 110%, rgba(91, 157, 249, 0.05), transparent 60%), var(--bg);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -179,7 +178,9 @@ h3 {
   font-weight: 500;
   cursor: pointer;
   text-align: left;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 .nav-item:hover {
   background: var(--surface-2);
@@ -231,7 +232,9 @@ h3 {
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 .footer-icon-btn:hover:not(:disabled) {
   background: var(--surface-2);
@@ -257,7 +260,9 @@ h3 {
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 .footer-update-badge:hover {
   background: var(--accent);
@@ -499,7 +504,11 @@ h3 {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.05s;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    transform 0.05s;
 }
 .btn:active:not(:disabled) {
   transform: translateY(1px);
@@ -581,7 +590,9 @@ h3 {
   color: var(--text);
   font: inherit;
   font-size: 14px;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 .input::placeholder {
   color: var(--text-faint);
@@ -630,7 +641,9 @@ h3 {
   border-radius: 999px;
   background: var(--surface-3);
   border: 1px solid var(--border-strong);
-  transition: background 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 .toggle-thumb {
   position: absolute;
@@ -640,7 +653,9 @@ h3 {
   height: 16px;
   border-radius: 50%;
   background: var(--text-muted);
-  transition: transform 0.15s, background 0.15s;
+  transition:
+    transform 0.15s,
+    background 0.15s;
 }
 .toggle input:checked + .toggle-track {
   background: var(--accent-soft);

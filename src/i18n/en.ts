@@ -42,6 +42,15 @@ export const en: Record<string, string> = {
     'Hide the window to the notification area to keep AuiUpdater running in the background, or quit the application completely.',
   'app.closeDialogMinimize': 'Minimize to tray',
   'app.closeDialogQuit': 'Quit completely',
+  'app.interruptedTitle': 'Previous operation interrupted',
+  'app.interruptedBody':
+    'AuiUpdater was closed during a previous installation or restore. Leftover temporary folders were detected: {paths}. Do not delete them yet: check the Backups view and your game folders first. See the Logs view for details.',
+
+  // Crash fallback (components/ErrorBoundary.tsx).
+  'errorBoundary.title': 'The interface crashed',
+  'errorBoundary.body':
+    'An unexpected error occurred while displaying the interface. Your game folders and backups were not touched. Reload the interface, and check the Logs view if the problem persists.',
+  'errorBoundary.reload': 'Reload the interface',
 
   // Sidebar.
   'sidebar.tagline': 'WoW addons, made simple.',
@@ -208,7 +217,8 @@ export const en: Record<string, string> = {
   'game.confirmBodyStrong': 'World of Warcraft {flavor}',
   'game.priorBackup': 'Prior backup',
   'game.versionDetectedInArchive': 'detected in the archive',
-  'game.confirmWarning': 'A backup of the current installation will be created before the installation.',
+  'game.confirmWarning':
+    'A backup of the current installation will be created before the installation.',
   'game.confirmWarningWowOpen': 'WoW is currently detected as open: close it before continuing.',
   'game.confirmWarningWowClosed': 'Make sure World of Warcraft is closed.',
 
@@ -216,7 +226,8 @@ export const en: Record<string, string> = {
   'backups.title': 'Backups',
   'backups.subtitle': 'Backups created before each installation, with one-click restore.',
   'backups.noRootTitle': 'No backup folder configured',
-  'backups.noRootBody': 'Set the backup root folder in the settings to list and restore your backups.',
+  'backups.noRootBody':
+    'Set the backup root folder in the settings to list and restore your backups.',
   'backups.folderTitle': 'Backup folder',
   'backups.retention': 'Configured retention: {count} backup(s) kept per game.',
   'backups.restoreError': 'Restore failed',
@@ -245,6 +256,7 @@ export const en: Record<string, string> = {
   'logs.emptyTitle': 'No log entries',
   'logs.emptyFilterBody': 'No entry matches the filter.',
   'logs.emptyBody': 'Events will appear here after refreshing.',
+  'logs.fileLocation': 'Persistent log file: {path}',
 
   // Settings view.
   'settings.title': 'Settings',

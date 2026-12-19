@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, ScrollText, Search } from 'lucide-react';
 import type { LogEntry } from '../types';
-import { readLogs } from '../lib/tauri';
+import { getLogFilePath, readLogs } from '../lib/tauri';
 import { errorMessage, formatDateTime } from '../lib/format';
 import { useI18n } from '../i18n';
 import { Button } from '../components/Button';
@@ -31,6 +31,23 @@ export function LogsView() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
+  // Absolute path of the persistent log file, shown so the user can attach
+  // it to a support request after a crash.
+  const [logFilePath, setLogFilePath] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getLogFilePath()
+      .then((path) => {
+        if (!cancelled) setLogFilePath(path);
+      })
+      .catch(() => {
+        // Path unavailable: the view works without it.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -63,12 +80,23 @@ export function LogsView() {
         title={t('logs.title')}
         subtitle={t('logs.subtitle')}
         actions={
-          <Button variant="secondary" size="sm" icon={<RefreshCw size={15} />} loading={loading} onClick={() => void refresh()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<RefreshCw size={15} />}
+            loading={loading}
+            onClick={() => void refresh()}
+          >
             {t('common.refresh')}
           </Button>
         }
       />
       <Card>
+        {logFilePath && (
+          <p className="muted mono truncate" title={logFilePath}>
+            {t('logs.fileLocation', { path: logFilePath })}
+          </p>
+        )}
         <div className="input-row logs-filter">
           <Search size={16} className="muted-icon" />
           <input
@@ -79,7 +107,13 @@ export function LogsView() {
             onChange={(event) => setFilter(event.target.value)}
           />
         </div>
-        {error && <ErrorBanner title={t('common.readError')} message={error} onRetry={() => void refresh()} />}
+        {error && (
+          <ErrorBanner
+            title={t('common.readError')}
+            message={error}
+            onRetry={() => void refresh()}
+          />
+        )}
         {loading && !logs ? (
           <SkeletonLines count={6} />
         ) : visible.length === 0 ? (

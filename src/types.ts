@@ -96,6 +96,12 @@ export interface LogEntry {
   message: string;
 }
 
+/** A temporary folder left behind by an operation interrupted by a crash. */
+export interface InterruptedOperation {
+  flavor: Flavor;
+  path: string;
+}
+
 /** A version published in the changelog or an update manifest. */
 export interface ReleaseInfo {
   flavor: Flavor;
@@ -140,5 +146,7 @@ export function flavorPathKey(flavor: Flavor): 'retailPath' | 'foreverPath' {
 
 /** Returns a copy of the settings with the game path updated. */
 export function withFlavorPath(settings: Settings, flavor: Flavor, path: string | null): Settings {
-  return flavor === 'retail' ? { ...settings, retailPath: path } : { ...settings, foreverPath: path };
+  return flavor === 'retail'
+    ? { ...settings, retailPath: path }
+    : { ...settings, foreverPath: path };
 }

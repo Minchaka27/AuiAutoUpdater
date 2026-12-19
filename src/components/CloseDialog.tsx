@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Minus, X } from 'lucide-react';
+import { useFocusTrap } from '../lib/useFocusTrap';
 import { useI18n } from '../i18n';
 import { Button } from './Button';
 
@@ -20,6 +21,8 @@ interface CloseDialogProps {
 export function CloseDialog({ open, onMinimizeToTray, onQuit, onCancel }: CloseDialogProps) {
   const { t } = useI18n();
   const dialogRef = useRef<HTMLDivElement>(null);
+  // Keep Tab / Shift+Tab inside the dialog while it is open.
+  useFocusTrap(dialogRef, open);
 
   useEffect(() => {
     if (!open) return;
