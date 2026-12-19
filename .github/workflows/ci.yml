@@ -20,8 +20,15 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
-      - name: Audit npm dependencies
-        run: npm audit --audit-level=high
+      - name: Audit production npm dependencies (blocking)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Report dev dependency advisories (non-blocking)
+        continue-on-error: true
+        run: |
+          echo "::warning::Dev dependency advisories are reported here but do not fail the build."
+          echo "They affect build/test tooling only (vite, vitest), never the shipped application."
+          echo "Tracked in the dependency-migration issue; Dependabot also alerts on them."
+          npm audit || true
 
   rust:
     runs-on: windows-latest
