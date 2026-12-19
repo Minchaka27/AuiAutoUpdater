@@ -87,7 +87,10 @@ FunctionEnd
   ; NSIS installers built for the windows-gnullvm target (the upstream
   ; "include if found" fix does not cover this target), which made the
   ; installed app fail at startup with "WebView2Loader.dll not found".
-  ; The Rust build places the DLL next to the main binary in target/release.
+  ; src-tauri/build.rs stages the DLL at target/<profile>/WebView2Loader.dll
+  ; on every Windows build (it is extracted by the webview2-com-sys build
+  ; script into its own OUT_DIR, not here), so this File always resolves,
+  ; on local machines and on clean CI runners alike.
   File "/oname=$INSTDIR\WebView2Loader.dll" "${TAURIDIR}\target\release\WebView2Loader.dll"
 !macroend
 
