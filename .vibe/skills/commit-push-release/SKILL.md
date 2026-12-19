@@ -1,6 +1,6 @@
 ---
 name: commit-push-release
-description: Commit, push and publish a release of AuiUpdater. Load when the user asks to commit changes, push commits, or cut/publish/deploy a new release — including French phrasings like "mets en prod", "mettre en production", "publie une release", "déploie", "sort une nouvelle version" — (version bump, git tag, GitHub release). Covers the project's commit message format, pre-release verification commands, the 3-file version bump, and the v* tag that triggers the signed release workflow.
+description: Commit, push and publish a release of AuiUpdater. Load when the user asks to commit changes, push commits, or cut/publish/deploy a new release — including French phrasings like "mep", "mise en prod", "mets en prod", "mettre en production", "publie une release", "publie", "déploie", "sort une nouvelle version" — (version bump, git tag, GitHub release). Covers the project's commit message format, pre-release verification commands, the 3-file version bump, and the v* tag that triggers the signed release workflow.
 ---
 
 # Commit, Push & Release — AuiUpdater
