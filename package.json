@@ -1,7 +1,7 @@
 {
   "name": "aui-updater",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Frontend interface (React + TypeScript + Vite) of AuiUpdater - Tauri desktop application for World of Warcraft.",
   "scripts": {
