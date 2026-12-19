@@ -62,9 +62,12 @@ releases are produced and what must be configured once.
    git push origin v0.3.0
    ```
 
-4. The `Release` workflow builds on Windows, signs the updater package with
-   `TAURI_SIGNING_PRIVATE_KEY`, creates the GitHub release and uploads the
-   installer, the updater package, the signatures and `latest.json`.
+4. The `Release` workflow creates a **draft release immediately** (visible
+   to maintainers while the build runs, invisible to users), then builds on
+   Windows, signs the updater package with `TAURI_SIGNING_PRIVATE_KEY`,
+   uploads the installer, the updater package, the signatures and
+   `latest.json`, and **publishes the release** once everything succeeded.
+   If the build fails, the draft stays unpublished and is marked as failed.
 5. Verify the release contains `latest.json` and the `.sig` files, and that
    `latest.json` announces the new version.
 

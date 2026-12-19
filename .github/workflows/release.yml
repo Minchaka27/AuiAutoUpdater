@@ -5,6 +5,11 @@ name: Release
 # artifacts and their minisign signatures, plus the latest.json manifest
 # that the in-app updater reads to self-update.
 #
+# A draft release is created at the very start so maintainers can see the
+# release while the build runs (drafts are invisible to users). It is
+# published automatically once the build, signature and upload complete.
+# If the build fails, the draft stays unpublished and is marked as failed.
+#
 # Required repository secret:
 #   TAURI_SIGNING_PRIVATE_KEY  content of the minisign private key file
 # Optional repository secret (only if the key is password-protected):
@@ -40,7 +45,24 @@ jobs:
 
       - run: npm ci
 
-      - name: Build, sign and publish the release
+      # Visible immediately, but only to maintainers: drafts are not
+      # shown on the public releases page and cannot be downloaded by
+      # users until published.
+      - name: Create draft release (visible during build)
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists, keeping it as is."
+          else
+            gh release create "$TAG" --draft \
+              --title "AuiUpdater $TAG (build in progress)" \
+              --notes "Build, signature and upload in progress. This draft is published automatically when the workflow completes."
+          fi
+
+      - name: Build, sign and upload the release assets
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -50,6 +72,28 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: 'AuiUpdater ${{ github.ref_name }}'
           releaseBody: 'Signed AuiUpdater release. The application updates itself from this release through its built-in updater (Dashboard > Application update).'
-          releaseDraft: false
+          # Required so the action updates the draft created above
+          # instead of trying to create a new release.
+          releaseDraft: true
           prerelease: false
           includeUpdaterJson: true
+
+      - name: Publish the release
+        if: success()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit "${{ github.ref_name }}" --draft=false \
+            --title "AuiUpdater ${{ github.ref_name }}" \
+            --notes "Signed AuiUpdater release. The application updates itself from this release through its built-in updater (Dashboard > Application update)."
+
+      - name: Mark the draft as failed
+        if: failure()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit "${{ github.ref_name }}" \
+            --title "AuiUpdater ${{ github.ref_name }} (build FAILED)" \
+            --notes "The release build failed. See the workflow run logs for details. This draft is kept unpublished for maintainers only."
