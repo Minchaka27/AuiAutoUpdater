@@ -461,12 +461,10 @@ async fn check_for_updates(
         .releases
         .iter()
         .filter(|release| {
-            let current = versions
-                .get(&release.flavor)
-                .cloned()
-                .flatten()
-                .unwrap_or_default();
-            updates::is_newer_version(&release.version, &current)
+            // No notification for a flavor with nothing installed:
+            // there is nothing to update.
+            let installed = versions.get(&release.flavor).cloned().flatten();
+            updates::is_update_available(installed.as_deref(), &release.version)
         })
         .collect::<Vec<_>>();
     if notifications_enabled && !new_releases.is_empty() {
@@ -724,12 +722,9 @@ fn start_update_scheduler(app: AppHandle) {
                     let release_count = result.releases.len();
                     let state = app.state::<Arc<AppState>>();
                     for release in result.releases {
-                        let current = versions
-                            .get(&release.flavor)
-                            .cloned()
-                            .flatten()
-                            .unwrap_or_default();
-                        if !updates::is_newer_version(&release.version, &current)
+                        // Nothing installed for this flavor: nothing to update.
+                        let installed = versions.get(&release.flavor).cloned().flatten();
+                        if !updates::is_update_available(installed.as_deref(), &release.version)
                             || notified.get(&release.flavor) == Some(&release.version)
                         {
                             continue;
