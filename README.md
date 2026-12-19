@@ -1,5 +1,10 @@
 # AuiUpdater
 
+> [!IMPORTANT]
+> **AuiUpdater does not provide, include, or distribute any atrocityUI pack.**
+> Packs are subject to purchase/subscription on the official site: [atrocity.gg/perks](https://atrocity.gg/perks).
+> This project is unofficial, is not affiliated with or endorsed by Atrocity or Blizzard, and does not bypass any subscription or access control.
+
 Unofficial, free and open source Windows companion for locally installing atrocityUI packs on two World of Warcraft installations:
 
 - **Retail / main game**: `World of Warcraft\_retail_`
