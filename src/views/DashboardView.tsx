@@ -11,7 +11,13 @@ import {
 } from 'lucide-react';
 import type { Flavor, GameStatus, Settings, UpdateCheckResult, ViewId } from '../types';
 import { FLAVOR_LABELS, OFFICIAL_CHANGELOG_URL } from '../types';
-import { checkForUpdates, detectInstallations, getLastUpdateCheck, isWowRunning, openDownloadPage } from '../lib/tauri';
+import {
+  checkForUpdates,
+  detectInstallations,
+  getLastUpdateCheck,
+  isWowRunning,
+  openDownloadPage,
+} from '../lib/tauri';
 import { cx, errorMessage, formatDateTime, truncateMiddle } from '../lib/format';
 import { findAvailableUpdates } from '../lib/versions';
 import { useI18n } from '../i18n';
@@ -146,7 +152,10 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
    */
   const availableUpdates = useMemo(
     () =>
-      findAvailableUpdates(updateResult?.releases ?? [], (flavor) => byFlavor.get(flavor)?.installedVersion),
+      findAvailableUpdates(
+        updateResult?.releases ?? [],
+        (flavor) => byFlavor.get(flavor)?.installedVersion,
+      ),
     [updateResult, byFlavor],
   );
   const hasAvailableUpdate = availableUpdates.size > 0;
@@ -224,7 +233,11 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
       />
 
       {statusesError && (
-        <ErrorBanner title={t('dashboard.detectError')} message={statusesError} onRetry={() => void refreshStatuses()} />
+        <ErrorBanner
+          title={t('dashboard.detectError')}
+          message={statusesError}
+          onRetry={() => void refreshStatuses()}
+        />
       )}
 
       <div className="card-grid">
@@ -260,7 +273,9 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
                   <dt>{t('dashboard.state')}</dt>
                   <dd className="muted">
                     {status?.message ??
-                      (settingsLoading ? t('dashboard.loadingSettings') : t('dashboard.noDetectionData'))}
+                      (settingsLoading
+                        ? t('dashboard.loadingSettings')
+                        : t('dashboard.noDetectionData'))}
                   </dd>
                 </dl>
               )}
@@ -279,11 +294,18 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
         {sourceUrl ? (
           <>
             <p className="muted">
-              {sourceUrl === OFFICIAL_CHANGELOG_URL ? t('dashboard.officialChangelog') : t('dashboard.configuredManifest')}
+              {sourceUrl === OFFICIAL_CHANGELOG_URL
+                ? t('dashboard.officialChangelog')
+                : t('dashboard.configuredManifest')}
               <span className="mono">{sourceUrl}</span>
             </p>
             <div className="card-actions">
-              <Button variant="secondary" size="sm" loading={updateLoading} onClick={() => void runUpdateCheck()}>
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={updateLoading}
+                onClick={() => void runUpdateCheck()}
+              >
                 {t('dashboard.checkUpdates')}
               </Button>
             </div>
@@ -297,7 +319,10 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
             {updateResult && (
               <div className="update-result">
                 <p className="muted">
-                  {updateResult.message} {t('dashboard.checkedOn', { date: formatDateTime(updateResult.checkedAt, locale) })}
+                  {updateResult.message}{' '}
+                  {t('dashboard.checkedOn', {
+                    date: formatDateTime(updateResult.checkedAt, locale),
+                  })}
                 </p>
                 {updateResult.releases.length === 0 ? (
                   <p className="muted">{t('dashboard.noReleases')}</p>
@@ -314,18 +339,26 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
                             <span className="mono release-version">{release.version}</span>
                             {release.releasedAt && (
                               <span className="muted">
-                                {t('dashboard.publishedOn', { date: formatDateTime(release.releasedAt, locale) })}
+                                {t('dashboard.publishedOn', {
+                                  date: formatDateTime(release.releasedAt, locale),
+                                })}
                               </span>
                             )}
                             {release.sha256 && (
                               <span className="muted mono release-sha" title={release.sha256}>
-                                {t('dashboard.sha256', { hash: truncateMiddle(release.sha256, 16) })}
+                                {t('dashboard.sha256', {
+                                  hash: truncateMiddle(release.sha256, 16),
+                                })}
                               </span>
                             )}
                           </div>
                           {release.notes && (
                             <details className="release-details">
-                              <summary>{t('dashboard.viewChanges', { flavor: FLAVOR_LABELS[release.flavor] })}</summary>
+                              <summary>
+                                {t('dashboard.viewChanges', {
+                                  flavor: FLAVOR_LABELS[release.flavor],
+                                })}
+                              </summary>
                               <p className="release-notes">{release.notes}</p>
                             </details>
                           )}
@@ -409,12 +442,13 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
         <h2 className="card-title">{t('dashboard.howItWorks')}</h2>
         <ol className="steps-list">
           <li>
-            {t('dashboard.step1a')}<strong>atrocityUI</strong> {t('dashboard.step1b')}{' '}
-            <strong>atrocity.gg/perks</strong>
+            {t('dashboard.step1a')}
+            <strong>atrocityUI</strong> {t('dashboard.step1b')} <strong>atrocity.gg/perks</strong>
             {t('dashboard.step1c')}
           </li>
           <li>
-            {t('dashboard.step2a')} <strong>Retail</strong> {t('dashboard.step2b')} <strong>Forever</strong>
+            {t('dashboard.step2a')} <strong>Retail</strong> {t('dashboard.step2b')}{' '}
+            <strong>Forever</strong>
             {t('dashboard.step2c')}
           </li>
           <li>

@@ -25,7 +25,13 @@ const NAV_ITEMS: { id: ViewId; labelKey: string; icon: IconComponent }[] = [
 ];
 
 /** Side navigation (becomes a horizontal bar on small screens). */
-export function Sidebar({ current, onNavigate }: { current: ViewId; onNavigate: (view: ViewId) => void }) {
+export function Sidebar({
+  current,
+  onNavigate,
+}: {
+  current: ViewId;
+  onNavigate: (view: ViewId) => void;
+}) {
   const { t } = useI18n();
   return (
     <aside className="sidebar">

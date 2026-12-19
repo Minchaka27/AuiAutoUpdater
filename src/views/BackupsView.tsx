@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DatabaseBackup, RefreshCw, RotateCcw, Settings as SettingsIcon, TriangleAlert } from 'lucide-react';
+import {
+  DatabaseBackup,
+  RefreshCw,
+  RotateCcw,
+  Settings as SettingsIcon,
+  TriangleAlert,
+} from 'lucide-react';
 import type { BackupEntry, Settings, ViewId } from '../types';
 import { FLAVOR_LABELS } from '../types';
 import { listBackups, restoreBackup } from '../lib/tauri';
@@ -77,7 +83,13 @@ export function BackupsView({ settings, settingsLoading, onNavigate }: BackupsVi
         subtitle={t('backups.subtitle')}
         actions={
           backupRoot ? (
-            <Button variant="secondary" size="sm" icon={<RefreshCw size={15} />} loading={loading} onClick={() => void refresh()}>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<RefreshCw size={15} />}
+              loading={loading}
+              onClick={() => void refresh()}
+            >
               {t('common.refresh')}
             </Button>
           ) : undefined
@@ -95,7 +107,12 @@ export function BackupsView({ settings, settingsLoading, onNavigate }: BackupsVi
               icon={<DatabaseBackup size={28} />}
               title={t('backups.noRootTitle')}
               action={
-                <Button variant="primary" size="sm" icon={<SettingsIcon size={15} />} onClick={() => onNavigate('settings')}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={<SettingsIcon size={15} />}
+                  onClick={() => onNavigate('settings')}
+                >
                   {t('common.openSettings')}
                 </Button>
               }
@@ -112,11 +129,23 @@ export function BackupsView({ settings, settingsLoading, onNavigate }: BackupsVi
               {backupRoot}
             </span>
           </div>
-          <p className="muted">{t('backups.retention', { count: settings?.retainBackups ?? '?' })}</p>
+          <p className="muted">
+            {t('backups.retention', { count: settings?.retainBackups ?? '?' })}
+          </p>
           {restoreError && (
-            <ErrorBanner title={t('backups.restoreError')} message={restoreError} onDismiss={() => setRestoreError(null)} />
+            <ErrorBanner
+              title={t('backups.restoreError')}
+              message={restoreError}
+              onDismiss={() => setRestoreError(null)}
+            />
           )}
-          {error && <ErrorBanner title={t('common.readError')} message={error} onRetry={() => void refresh()} />}
+          {error && (
+            <ErrorBanner
+              title={t('common.readError')}
+              message={error}
+              onRetry={() => void refresh()}
+            />
+          )}
           {loading && !backups ? (
             <SkeletonLines count={4} />
           ) : backups && backups.length === 0 ? (
@@ -141,7 +170,9 @@ export function BackupsView({ settings, settingsLoading, onNavigate }: BackupsVi
                   {backups.map((backup) => (
                     <tr key={backup.id}>
                       <td>
-                        <Badge variant={backup.flavor === 'retail' ? 'info' : 'neutral'}>{FLAVOR_LABELS[backup.flavor]}</Badge>
+                        <Badge variant={backup.flavor === 'retail' ? 'info' : 'neutral'}>
+                          {FLAVOR_LABELS[backup.flavor]}
+                        </Badge>
                       </td>
                       <td className="mono" title={backup.id}>
                         {truncateMiddle(backup.id, 20)}

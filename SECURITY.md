@@ -18,10 +18,12 @@ AuiUpdater modifies game folders and processes archives downloaded by the user. 
 
 ## Limits to know
 
-- A brutal Windows interruption or a power failure can leave a `.aui-updater-*` folder; automatic crash recovery is not yet implemented. Keep the backups and do not delete these folders without examining them.
+- A brutal Windows interruption or a power failure can leave a `.aui-updater-*` folder. AuiUpdater now **detects** these leftovers at startup (logged, with a warning in the interface), but never deletes or rolls back anything automatically: keep the backups and do not delete these folders without examining them.
 - WoW detection uses `tasklist` and the names `Wow.exe`/`WowClassic.exe`; it is not specific to the selected path.
-- Builds are not yet signed or published via an automatic AuiUpdater update mechanism.
-- Session logs are in memory and may contain local paths; do not share their content without rereading it.
+- Updater packages are minisign-signed and the signature is verified before installation, but the exe and the installer are **not yet Authenticode-signed**: SmartScreen shows an "unknown publisher" warning until a code-signing certificate is added (see docs/TESTING.md).
+- Symbolic links, junctions and Windows reparse points are refused in copied folders — including an `Interface/AddOns` folder mounted as a junction by tools like WowUp or CurseForge. Installation fails with an explicit error rather than following the link.
+- Backend error and status messages are in English only, whatever the interface language.
+- Logs are persisted to `aui-updater.log` in the config folder and may contain local paths; do not share their content without rereading it.
 
 ## Best practices for contributors
 

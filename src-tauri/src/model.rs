@@ -226,6 +226,16 @@ pub struct LogEntry {
     pub message: String,
 }
 
+/// A temporary folder left in a game folder by an operation (install or
+/// restore) that was interrupted by a crash or a power loss. Detection only:
+/// AuiUpdater never deletes or rolls back these folders automatically.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InterruptedOperation {
+    pub flavor: Flavor,
+    pub path: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReleaseInfo {

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { FileArchive, Globe, Infinity as InfinityIcon, X } from 'lucide-react';
 import type { DetectedDownload, Flavor } from '../types';
 import { formatBytes, formatDateTime } from '../lib/format';
+import { useFocusTrap } from '../lib/useFocusTrap';
 import { useI18n } from '../i18n';
 import { Button } from './Button';
 
@@ -16,6 +17,8 @@ interface DownloadPromptProps {
 export function DownloadPrompt({ download, busy, onChoose, onDismiss }: DownloadPromptProps) {
   const { t, locale } = useI18n();
   const dialogRef = useRef<HTMLDivElement>(null);
+  // Keep Tab / Shift+Tab inside the dialog while a download is proposed.
+  useFocusTrap(dialogRef, download !== null);
 
   useEffect(() => {
     if (!download) return;
@@ -32,6 +35,7 @@ export function DownloadPrompt({ download, busy, onChoose, onDismiss }: Download
   return (
     <div
       className="modal-overlay"
+      role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onDismiss();
       }}
@@ -78,7 +82,12 @@ export function DownloadPrompt({ download, busy, onChoose, onDismiss }: Download
             <strong>{t('download.noInstallStrong')}</strong> {t('download.noInstallBody')}
           </p>
           <div className="card-actions">
-            <Button variant="primary" icon={<Globe size={16} />} disabled={busy} onClick={() => onChoose('retail')}>
+            <Button
+              variant="primary"
+              icon={<Globe size={16} />}
+              disabled={busy}
+              onClick={() => onChoose('retail')}
+            >
               {t('download.useForRetail')}
             </Button>
             <Button

@@ -695,6 +695,29 @@ fn write_journal(
     Ok(())
 }
 
+/// Prefix of every temporary folder AuiUpdater creates inside the game
+/// folder (staging and transaction folders, for installs and restores).
+const TEMP_FOLDER_PREFIX: &str = ".aui-updater-";
+
+/// Returns the temporary folders left directly inside the game folder by an
+/// operation interrupted by a crash or a power loss. Detection only: nothing
+/// here deletes or rolls back anything — the caller decides what to tell the
+/// user, and the backups remain the recovery path.
+pub fn find_leftover_temp_dirs(game_dir: &Path) -> Vec<PathBuf> {
+    let mut leftovers = Vec::new();
+    let Ok(entries) = fs::read_dir(game_dir) else {
+        return leftovers;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if name.to_string_lossy().starts_with(TEMP_FOLDER_PREFIX) {
+            leftovers.push(entry.path());
+        }
+    }
+    leftovers.sort();
+    leftovers
+}
+
 fn create_unique_directory(parent: &Path, prefix: &str) -> CoreResult<PathBuf> {
     fs::create_dir_all(parent)?;
     let timestamp = SystemTime::now()
@@ -1143,5 +1166,42 @@ mod tests {
         assert!(validate_backup_id("../outside").is_err());
         assert!(validate_backup_id("..").is_err());
         assert!(validate_backup_id("retail-123").is_ok());
+    }
+
+    #[test]
+    fn leftover_temp_dirs_are_detected_without_touching_real_folders() {
+        let temp = tempdir().unwrap();
+        let game = temp.path().join("_retail_");
+        fs::create_dir_all(game.join("Interface")).unwrap();
+        fs::create_dir_all(game.join("WTF")).unwrap();
+        fs::create_dir_all(game.join(".aui-updater-transaction-123-1-0")).unwrap();
+        fs::create_dir_all(game.join(".aui-updater-staging-123-1-1")).unwrap();
+        fs::create_dir_all(game.join(".aui-updater-restore-transaction-456-2-0")).unwrap();
+        // The version marker lives in Interface and must not be reported.
+        fs::write(
+            game.join("Interface").join(VERSION_MARKER_FILE),
+            r#"{"version":"1.0"}"#,
+        )
+        .unwrap();
+
+        let leftovers = find_leftover_temp_dirs(&game);
+        let names = leftovers
+            .iter()
+            .map(|path| path.file_name().unwrap().to_string_lossy().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            vec![
+                ".aui-updater-restore-transaction-456-2-0",
+                ".aui-updater-staging-123-1-1",
+                ".aui-updater-transaction-123-1-0",
+            ]
+        );
+        // Detection never deletes anything.
+        assert!(game.join(".aui-updater-transaction-123-1-0").is_dir());
+        assert!(game.join("Interface").is_dir());
+
+        // A missing folder simply yields no leftover.
+        assert!(find_leftover_temp_dirs(&temp.path().join("nope")).is_empty());
     }
 }

@@ -13,11 +13,22 @@ fn main() {
     // aui-updater.exe has a hard import dependency on WebView2Loader.dll
     // (through wry / webview2-com), and the NSIS installer hook
     // (windows/installer-hooks.nsh) packages it from
-    // `${TAURIDIR}\target\release\WebView2Loader.dll`. The DLL itself is
+    // `${TAURIDIR}\target\WebView2Loader.dll`. The DLL itself is
     // extracted by the webview2-com-sys build script into its own OUT_DIR
     // (target/<profile>/build/webview2-com-sys/<hash>/out/<arch>/), which
     // is not where the hook looks: without this copy, bundling fails on
     // clean machines (CI runners) with "no files found".
+    //
+    // The DLL is staged both in the profile directory (target/<profile>) and
+    // at the target root (target/), because the NSIS hook cannot know which
+    // profile (debug or release) produced the binary: a single stable path
+    // works for local debug builds and CI release builds alike.
+    //
+    // Known limit: with an explicit `--target <triple>`, the profile directory
+    // becomes target/<triple>/<profile> and the target-root copy lands in
+    // target/<triple>/, while the NSIS hook reads ${TAURIDIR}\target\
+    // WebView2Loader.dll. Builds with --target therefore need the DLL copied
+    // to target/ manually (or a hook generated per target) before bundling.
     if let Err(error) = stage_webview2_loader() {
         println!("cargo:warning=could not stage WebView2Loader.dll: {error}");
     }
@@ -71,6 +82,23 @@ fn stage_webview2_loader() -> Result<(), String> {
             destination.display()
         )
     })?;
+    // Also stage at the target root: the stable path used by the NSIS hook,
+    // whatever the active profile (debug or release).
+    if let Some(target_dir) = profile_dir.parent() {
+        let root_destination = target_dir.join("WebView2Loader.dll");
+        fs::copy(&source, &root_destination).map_err(|e| {
+            format!(
+                "could not copy {} to {}: {e}",
+                source.display(),
+                root_destination.display()
+            )
+        })?;
+        println!(
+            "staged WebView2Loader.dll: {} -> {}",
+            source.display(),
+            root_destination.display()
+        );
+    }
     println!(
         "staged WebView2Loader.dll: {} -> {}",
         source.display(),

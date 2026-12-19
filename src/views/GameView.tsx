@@ -11,7 +11,15 @@ import {
   ShieldCheck,
   TriangleAlert,
 } from 'lucide-react';
-import type { ArchiveInspection, Flavor, GameStatus, IncomingArchive, InstallResult, Settings, ViewId } from '../types';
+import type {
+  ArchiveInspection,
+  Flavor,
+  GameStatus,
+  IncomingArchive,
+  InstallResult,
+  Settings,
+  ViewId,
+} from '../types';
 import { FLAVOR_LABELS, flavorPathKey, withFlavorPath } from '../types';
 import {
   inspectArchive,
@@ -286,7 +294,8 @@ export function GameView({
   if (!archivePath.trim()) missing.push(t('game.missingZipArchive'));
   if (!backupRoot) missing.push(t('game.missingBackupFolder'));
   if (!status?.valid) missing.push(t('game.missingValidatedFolder'));
-  if (!inspection?.hasInterface || !inspection.hasFonts) missing.push(t('game.missingValidArchive'));
+  if (!inspection?.hasInterface || !inspection.hasFonts)
+    missing.push(t('game.missingValidArchive'));
   if (wowRunning === true) missing.push(t('game.missingWowClosed'));
   const canInstall = missing.length === 0 && !installing;
 
@@ -298,7 +307,8 @@ export function GameView({
         <Info size={18} />
         <div>
           <p>
-            <strong>{t('game.officialSourceTitle')}</strong> {t('game.officialSourceBody', { flavor: label })}
+            <strong>{t('game.officialSourceTitle')}</strong>{' '}
+            {t('game.officialSourceBody', { flavor: label })}
           </p>
           <p>
             <strong>{t('game.finalizeTitle')}</strong> {t('game.finalizeBodyA')}{' '}
@@ -339,7 +349,11 @@ export function GameView({
               }}
             />
 
-            <Button variant="secondary" icon={<FolderOpen size={16} />} onClick={() => void browseFolder()}>
+            <Button
+              variant="secondary"
+              icon={<FolderOpen size={16} />}
+              onClick={() => void browseFolder()}
+            >
               {t('common.browse')}
             </Button>
           </div>
@@ -367,7 +381,11 @@ export function GameView({
           </Button>
         </div>
         {statusError && (
-          <ErrorBanner title={t('game.validationError')} message={statusError} onRetry={() => void validateDir()} />
+          <ErrorBanner
+            title={t('game.validationError')}
+            message={statusError}
+            onRetry={() => void validateDir()}
+          />
         )}
         {status && (
           <div className={`status-panel ${status.valid ? 'status-ok' : 'status-ko'}`}>
@@ -375,7 +393,9 @@ export function GameView({
               {status.valid ? <CircleCheck size={17} /> : <TriangleAlert size={17} />}
               <strong>{status.valid ? t('game.folderValid') : t('game.folderInvalid')}</strong>
               {status.installedVersion && (
-                <Badge variant="info">{t('game.versionBadge', { version: status.installedVersion })}</Badge>
+                <Badge variant="info">
+                  {t('game.versionBadge', { version: status.installedVersion })}
+                </Badge>
               )}
             </div>
             <p className="muted">{status.message}</p>
@@ -404,7 +424,11 @@ export function GameView({
               }}
             />
 
-            <Button variant="secondary" icon={<FileArchive size={16} />} onClick={() => void browseArchive()}>
+            <Button
+              variant="secondary"
+              icon={<FileArchive size={16} />}
+              onClick={() => void browseArchive()}
+            >
               {t('common.browse')}
             </Button>
           </div>
@@ -422,7 +446,11 @@ export function GameView({
           </Button>
         </div>
         {inspectError && (
-          <ErrorBanner title={t('game.inspectionError')} message={inspectError} onRetry={() => void inspect()} />
+          <ErrorBanner
+            title={t('game.inspectionError')}
+            message={inspectError}
+            onRetry={() => void inspect()}
+          />
         )}
         {inspection && (
           <div className="inspection-panel">
@@ -432,7 +460,9 @@ export function GameView({
               <dt>{t('common.size')}</dt>
               <dd>
                 {formatBytes(inspection.sizeBytes, locale)}{' '}
-                <span className="muted">{t('game.filesCount', { count: inspection.fileCount })}</span>
+                <span className="muted">
+                  {t('game.filesCount', { count: inspection.fileCount })}
+                </span>
               </dd>
               <dt>SHA-256</dt>
               <dd className="mono truncate" title={inspection.sha256}>
@@ -516,12 +546,21 @@ export function GameView({
           <p className="muted">{t('game.missingPrefix', { items: missing.join(', ') })}</p>
         )}
         <div className="card-actions">
-          <Button variant="primary" icon={<Download size={16} />} disabled={!canInstall} onClick={() => void openConfirm()}>
+          <Button
+            variant="primary"
+            icon={<Download size={16} />}
+            disabled={!canInstall}
+            onClick={() => void openConfirm()}
+          >
             {t('game.installArchive')}
           </Button>
         </div>
         {installError && (
-          <ErrorBanner title={t('game.installError')} message={installError} onDismiss={() => setInstallError(null)} />
+          <ErrorBanner
+            title={t('game.installError')}
+            message={installError}
+            onDismiss={() => setInstallError(null)}
+          />
         )}
         {installResult && (
           <div className="result-panel">
@@ -587,7 +626,9 @@ export function GameView({
           <TriangleAlert size={18} />
           <div>
             {t('game.confirmWarning')}{' '}
-            {wowRunning === true ? t('game.confirmWarningWowOpen') : t('game.confirmWarningWowClosed')}
+            {wowRunning === true
+              ? t('game.confirmWarningWowOpen')
+              : t('game.confirmWarningWowClosed')}
           </div>
         </div>
       </ConfirmDialog>

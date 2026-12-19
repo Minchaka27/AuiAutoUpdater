@@ -36,7 +36,9 @@ describe('truncateMiddle', () => {
 
   it('keeps the beginning and the end', () => {
     expect(truncateMiddle('abcdefghijklmnop', 7)).toBe('abc…nop');
-    expect(truncateMiddle('C:\\Games\\World of Warcraft\\_retail_', 20).length).toBeLessThanOrEqual(20);
+    expect(truncateMiddle('C:\\Games\\World of Warcraft\\_retail_', 20).length).toBeLessThanOrEqual(
+      20,
+    );
   });
 });
 

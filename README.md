@@ -39,7 +39,15 @@ This working version provides:
 - the launch-at-Windows-startup setting via the user session's Run key;
 - self-updating of the application from the signed GitHub releases (**Dashboard → Application update**): signature verification before installation, explicit confirmation, then automatic restart. See [docs/RELEASING.md](docs/RELEASING.md).
 
-**Important limits:** a manual click on **Download** is still required on atrocity.gg. AuiUpdater reads no cookie or credential, does not drive the browser and bypasses no subscription control; a 100% automatic download would require an official API/authorization. Profile finalization happens in WoW with the appropriate `/aui` commands. Recovery after a brutal crash remains to be implemented. See [SECURITY.md](SECURITY.md).
+**Important limits:** a manual click on **Download** is still required on atrocity.gg. AuiUpdater reads no cookie or credential, does not drive the browser and bypasses no subscription control; a 100% automatic download would require an official API/authorization. Profile finalization happens in WoW with the appropriate `/aui` commands. See [SECURITY.md](SECURITY.md) for the full list.
+
+Known limits to be aware of:
+
+- **Symbolic links and junctions are refused.** If `Interface`, `Interface/AddOns` or `Fonts` is a junction or symlink — common with WowUp or CurseForge setups — the installation fails with an explicit error instead of following the link. Point AuiUpdater at a real folder, or move the addons out of the linked folder.
+- **Backend messages are in English only**, whatever the interface language (project rule: all public-facing text is English).
+- **Crash recovery is detection-only.** After a brutal crash or power loss during an installation or restore, AuiUpdater detects the leftover `.aui-updater-*` folders at startup, logs them and shows a warning with guidance. It never deletes or rolls back anything automatically: check the **Backups** view and your game folders first.
+- **Logs are persisted** in `aui-updater.log` inside the config folder (the Logs view shows the exact path) and can be attached to a support request.
+- **Identifier change when upgrading from 0.4.1 or earlier**: the app identifier moved from `gg.atrocity.auiupdater` to `io.github.minchaka27.auiupdater`, and the config folder moves with it. Settings are migrated automatically from the old folder on first launch (the migration is logged); previously created backups stay on disk at their old location.
 
 ## Installation for development
 
@@ -96,4 +104,4 @@ The code is available under the MIT license; this license does not cover atrocit
 
 Recommended reading: [official guide](https://atrocity.gg/guide), [official commands](https://atrocity.gg/commands) and [official terms](https://atrocity.gg/terms).
 
-Additional documentation: [tests and validation](docs/TESTING.md), [version sources](docs/MANIFEST.md), [release process](docs/RELEASING.md), [security](SECURITY.md) and [third-party components](THIRD_PARTY_NOTICES.md).
+Additional documentation: [tests and validation](docs/TESTING.md), [version sources](docs/MANIFEST.md), [release process](docs/RELEASING.md), [security](SECURITY.md), [changelog](CHANGELOG.md) and [third-party components](THIRD_PARTY_NOTICES.md).

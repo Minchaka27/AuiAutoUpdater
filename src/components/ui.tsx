@@ -53,21 +53,27 @@ export function Spinner({ size = 18 }: { size?: number }) {
   return <LoaderCircle className="spin" size={size} aria-label={t('common.loading')} />;
 }
 
-/** Persistent error banner, with Retry / Dismiss actions. */
+/** Persistent banner, with Retry / Dismiss actions. */
 export function ErrorBanner({
   title,
   message,
   onRetry,
   onDismiss,
+  variant = 'error',
 }: {
   title?: string;
   message: string;
   onRetry?: () => void;
   onDismiss?: () => void;
+  /** 'error' renders the red alert style; 'warning' the amber one. */
+  variant?: 'error' | 'warning';
 }) {
   const { t } = useI18n();
   return (
-    <div className="error-banner" role="alert">
+    <div
+      className={cx('error-banner', variant === 'warning' && 'error-banner-warning')}
+      role={variant === 'warning' ? 'status' : 'alert'}
+    >
       <TriangleAlert size={18} className="error-banner-icon" />
       <div className="error-banner-content">
         <strong className="error-banner-title">{title ?? t('common.error')}</strong>
@@ -174,7 +180,10 @@ export function SkeletonLines({ count = 3 }: { count?: number }) {
   return (
     <div className="skeleton-stack" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className={cx('skeleton', 'skeleton-line', index === count - 1 && 'short')} />
+        <div
+          key={index}
+          className={cx('skeleton', 'skeleton-line', index === count - 1 && 'short')}
+        />
       ))}
     </div>
   );

@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlaskConical } from 'lucide-react';
-import type { DetectedDownload, Flavor, IncomingArchive, Settings, ViewId } from './types';
+import type {
+  DetectedDownload,
+  Flavor,
+  IncomingArchive,
+  InterruptedOperation,
+  Settings,
+  ViewId,
+} from './types';
 import {
+  checkInterruptedOperations,
   dismissDownload,
   isPreviewMode,
   loadSettings,
@@ -32,6 +40,9 @@ export default function App() {
   const [downloadActionBusy, setDownloadActionBusy] = useState(false);
   const [incomingArchive, setIncomingArchive] = useState<IncomingArchive | null>(null);
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+  // Leftover temporary folders from an operation interrupted by a crash
+  // during a previous session (detection only, nothing is deleted).
+  const [interruptedOperations, setInterruptedOperations] = useState<InterruptedOperation[]>([]);
   // Set only when the user explicitly chose "Quit completely": the close
   // request is then allowed through instead of reopening the dialog.
   const allowCloseRef = useRef(false);
@@ -51,6 +62,24 @@ export default function App() {
   useEffect(() => {
     void refreshSettings();
   }, [refreshSettings]);
+
+  // Surface leftovers of an operation interrupted by a crash during the
+  // previous session. Detection only: the user decides what to do after
+  // checking the backups; nothing is deleted automatically.
+  useEffect(() => {
+    if (isPreviewMode) return;
+    let cancelled = false;
+    checkInterruptedOperations()
+      .then((operations) => {
+        if (!cancelled && operations.length > 0) setInterruptedOperations(operations);
+      })
+      .catch(() => {
+        // Detection unavailable: the logs still record the startup scan.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (isPreviewMode) return;
@@ -175,6 +204,16 @@ export default function App() {
           </div>
         )}
         <main className="app-content">
+          {interruptedOperations.length > 0 && (
+            <ErrorBanner
+              variant="warning"
+              title={t('app.interruptedTitle')}
+              message={t('app.interruptedBody', {
+                paths: interruptedOperations.map((operation) => operation.path).join(', '),
+              })}
+              onDismiss={() => setInterruptedOperations([])}
+            />
+          )}
           {downloadError && (
             <ErrorBanner
               title={t('app.downloadWatchUnavailable')}
@@ -190,7 +229,11 @@ export default function App() {
             />
           )}
           {view === 'dashboard' && (
-            <DashboardView settings={settings} settingsLoading={settingsLoading} onNavigate={setView} />
+            <DashboardView
+              settings={settings}
+              settingsLoading={settingsLoading}
+              onNavigate={setView}
+            />
           )}
           {view === 'retail' && (
             <GameView
@@ -213,7 +256,11 @@ export default function App() {
             />
           )}
           {view === 'backups' && (
-            <BackupsView settings={settings} settingsLoading={settingsLoading} onNavigate={setView} />
+            <BackupsView
+              settings={settings}
+              settingsLoading={settingsLoading}
+              onNavigate={setView}
+            />
           )}
           {view === 'settings' && (
             <SettingsView

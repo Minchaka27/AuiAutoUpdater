@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { TriangleAlert, X } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { useFocusTrap } from '../lib/useFocusTrap';
 import { Button } from './Button';
 
 interface ConfirmDialogProps {
@@ -30,6 +31,8 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     onCancel,
   } = props;
   const dialogRef = useRef<HTMLDivElement>(null);
+  // Keep Tab / Shift+Tab inside the dialog while it is open.
+  useFocusTrap(dialogRef, open);
 
   useEffect(() => {
     if (!open) return;
@@ -46,11 +49,19 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   return (
     <div
       className="modal-overlay"
+      role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onCancel();
       }}
     >
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={dialogRef} tabIndex={-1}>
+      <div
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        ref={dialogRef}
+        tabIndex={-1}
+      >
         <div className="modal-header">
           <h2 className="modal-title">{title}</h2>
           <button

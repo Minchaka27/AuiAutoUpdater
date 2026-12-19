@@ -10,9 +10,57 @@ use crate::error::CoreResult;
 use model::*;
 use std::collections::HashMap;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use tauri::{AppHandle, Manager, State};
+
+/// Config folder name used by versions up to 0.4.1, before the application
+/// identifier changed. AppState::new migrates settings from it (see new()).
+const LEGACY_IDENTIFIER_DIR: &str = "gg.atrocity.auiupdater";
+
+/// Name of the persistent log file inside the config folder. Entries are
+/// appended as JSON lines so support can request the file after a crash.
+const LOG_FILE_NAME: &str = "aui-updater.log";
+/// Above this size, the log file is rewritten with only its last entries.
+const MAX_LOG_FILE_BYTES: u64 = 1024 * 1024;
+/// Number of entries kept in memory and in the persisted file.
+const MAX_LOG_ENTRIES: usize = 500;
+
+fn persisted_log_path(config_dir: &Path) -> PathBuf {
+    config_dir.join(LOG_FILE_NAME)
+}
+
+/// Reads the persisted log file back (last entries only) so the logs view
+/// still shows the previous session after a restart.
+fn load_persisted_logs(config_dir: &Path) -> Vec<LogEntry> {
+    let Ok(bytes) = fs::read(persisted_log_path(config_dir)) else {
+        return Vec::new();
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    let entries = text
+        .lines()
+        .filter_map(|line| serde_json::from_str::<LogEntry>(line).ok())
+        .collect::<Vec<_>>();
+    let skip = entries.len().saturating_sub(MAX_LOG_ENTRIES);
+    entries.into_iter().skip(skip).collect()
+}
+
+/// Rewrites the log file with only its last entries when it grows too big.
+fn trim_persisted_logs(config_dir: &Path) {
+    let path = persisted_log_path(config_dir);
+    let entries = load_persisted_logs(config_dir);
+    let mut content = String::new();
+    for entry in &entries {
+        if let Ok(line) = serde_json::to_string(entry) {
+            content.push_str(&line);
+            content.push('\n');
+        }
+    }
+    if let Err(error) = fs::write(&path, content) {
+        eprintln!("Unable to trim the log file {}: {error}", path.display());
+    }
+}
 
 pub struct AppState {
     config_dir: PathBuf,
@@ -37,11 +85,72 @@ fn default_downloads_path() -> Option<String> {
 impl AppState {
     fn new(config_dir: PathBuf) -> Result<Self, Box<dyn std::error::Error>> {
         fs::create_dir_all(&config_dir)?;
+        // A crash between creating the temporary file of an atomic write and
+        // persisting it can leave a stale .tmp* file behind; clean those at
+        // startup so the config folder stays tidy.
+        if let Ok(entries) = fs::read_dir(&config_dir) {
+            for entry in entries.flatten() {
+                if entry.file_name().to_string_lossy().starts_with(".tmp") {
+                    let _ = fs::remove_file(entry.path());
+                }
+            }
+        }
         let settings_path = config_dir.join("settings.json");
-        let mut settings = fs::read(&settings_path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Settings>(&bytes).ok())
-            .unwrap_or_default();
+        // Versions up to 0.4.1 used a different application identifier, and
+        // the config folder is named after it: updating across that change
+        // would otherwise silently reset every path. When the new folder has
+        // no settings yet but the legacy one does, migrate them instead.
+        // Existing settings in the new folder are never overwritten, and the
+        // backups themselves stay exactly where the user put them.
+        let mut migrated_from_legacy = false;
+        if !settings_path.exists() {
+            if let Some(legacy_dir) = config_dir
+                .parent()
+                .map(|parent| parent.join(LEGACY_IDENTIFIER_DIR))
+            {
+                let legacy_settings = legacy_dir.join("settings.json");
+                if legacy_settings.is_file() {
+                    match fs::copy(&legacy_settings, &settings_path) {
+                        Ok(_) => {
+                            migrated_from_legacy = true;
+                            // The update-check cache is harmless to carry over.
+                            let legacy_cache = legacy_dir.join("update-check.json");
+                            if legacy_cache.is_file() {
+                                let _ =
+                                    fs::copy(&legacy_cache, config_dir.join("update-check.json"));
+                            }
+                        }
+                        Err(error) => {
+                            eprintln!(
+                                "Unable to migrate settings from {}: {error}",
+                                legacy_settings.display()
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        // A corrupted settings file must never silently reset every path:
+        // fall back to defaults but keep a warning in the logs.
+        let mut settings_warning: Option<String> = None;
+        let mut settings = match fs::read(&settings_path) {
+            Ok(bytes) => match serde_json::from_slice::<Settings>(&bytes) {
+                Ok(parsed) => parsed,
+                Err(error) => {
+                    settings_warning = Some(format!(
+                        "settings.json could not be parsed ({error}); default settings were loaded. Fix or remove the file in the config folder to recover your previous paths."
+                    ));
+                    Settings::default()
+                }
+            },
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Settings::default(),
+            Err(error) => {
+                settings_warning = Some(format!(
+                    "settings.json could not be read ({error}); default settings were loaded."
+                ));
+                Settings::default()
+            }
+        };
         settings.normalize();
         if settings.backup_root.trim().is_empty() {
             settings.backup_root = config_dir.join("backups").to_string_lossy().to_string();
@@ -57,14 +166,27 @@ impl AppState {
             .ok()
             .and_then(|bytes| serde_json::from_slice::<CachedUpdateCheck>(&bytes).ok());
 
-        Ok(Self {
+        let config_dir_clone = config_dir.clone();
+        let state = Self {
             config_dir,
             settings: Mutex::new(settings),
-            logs: Mutex::new(Vec::new()),
+            logs: Mutex::new(load_persisted_logs(&config_dir_clone)),
             download_tracker: Mutex::new(downloads::DownloadTracker::default()),
             update_cache: Mutex::new(update_cache),
             operation: Mutex::new(()),
-        })
+        };
+        if let Some(warning) = settings_warning {
+            state.log("warning", warning);
+        }
+        if migrated_from_legacy {
+            state.log(
+                "info",
+                format!(
+                    "Settings migrated from the previous application identifier folder ({LEGACY_IDENTIFIER_DIR}). Paths and preferences were kept; existing backups remain at their current location."
+                ),
+            );
+        }
+        Ok(state)
     }
 
     /// Reserves the game folders for one destructive operation.
@@ -95,14 +217,45 @@ impl AppState {
             level: level.into(),
             message: message.into(),
         };
+        // The mutex serializes the in-memory list AND the file appends, so a
+        // concurrent trim can never interleave with an append and lose
+        // entries. The in-memory list is a cache of the file: a crash never
+        // loses the entries already written.
         let mut logs = self
             .logs
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        logs.push(entry);
-        if logs.len() > 500 {
-            let excess = logs.len() - 500;
+        logs.push(entry.clone());
+        if logs.len() > MAX_LOG_ENTRIES {
+            let excess = logs.len() - MAX_LOG_ENTRIES;
             logs.drain(0..excess);
+        }
+        self.persist_log(&entry);
+    }
+
+    /// Appends one entry to the persistent log file (JSON lines).
+    fn persist_log(&self, entry: &LogEntry) {
+        let path = persisted_log_path(&self.config_dir);
+        let append = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .and_then(|mut file| {
+                let line = serde_json::to_string(entry)?;
+                writeln!(file, "{line}")
+            });
+        if let Err(error) = append {
+            eprintln!(
+                "Unable to persist a log entry to {}: {error}",
+                path.display()
+            );
+            return;
+        }
+        let too_big = fs::metadata(&path)
+            .map(|metadata| metadata.len() > MAX_LOG_FILE_BYTES)
+            .unwrap_or(false);
+        if too_big {
+            trim_persisted_logs(&self.config_dir);
         }
     }
 
@@ -152,7 +305,8 @@ impl AppState {
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(cached.clone());
         match serde_json::to_vec_pretty(&cached) {
             Ok(bytes) => {
-                if let Err(error) = fs::write(self.config_dir.join("update-check.json"), bytes) {
+                if let Err(error) = write_json_atomic(&self.config_dir, "update-check.json", &bytes)
+                {
                     self.log(
                         "warning",
                         format!("Unable to persist the version check cache: {error}"),
@@ -167,6 +321,21 @@ impl AppState {
             }
         }
     }
+}
+
+/// Writes JSON bytes to `dir/file_name` atomically: the content goes to a
+/// temporary file in the same folder first, then replaces the target in one
+/// rename, so a crash mid-write can never leave a half-written file.
+fn write_json_atomic(dir: &Path, file_name: &str, bytes: &[u8]) -> Result<(), String> {
+    let target = dir.join(file_name);
+    let mut temporary = tempfile::NamedTempFile::new_in(dir).map_err(|error| error.to_string())?;
+    temporary
+        .write_all(bytes)
+        .map_err(|error| error.to_string())?;
+    temporary
+        .persist(&target)
+        .map_err(|error| error.error.to_string())?;
+    Ok(())
 }
 
 /// Runs a blocking command body on the blocking thread pool.
@@ -247,9 +416,9 @@ async fn save_settings(
         let previous = state.settings();
         let bytes = serde_json::to_vec_pretty(&settings).map_err(|error| error.to_string())?;
         apply_launch_on_startup(settings.launch_on_startup)?;
-        if let Err(error) = fs::write(state.config_dir.join("settings.json"), bytes) {
+        if let Err(error) = write_json_atomic(&state.config_dir, "settings.json", &bytes) {
             let _ = apply_launch_on_startup(previous.launch_on_startup);
-            return Err(error.to_string());
+            return Err(error);
         }
         let mut current = state
             .settings
@@ -479,11 +648,20 @@ async fn restore_backup(
                 state.log("error", format!("Restore {flavor} failed: {error}"));
                 error.to_string()
             })?;
-        state.log(
-            "info",
-            format!("Restore {} completed: {}", flavor, result.message),
-        );
-        Ok(result)
+        // A restore creates a safety backup: apply the retention policy
+        // here too, otherwise restored backups would accumulate forever.
+        let mut message = result.message.clone();
+        if let Err(error) =
+            installer::prune_backups(Path::new(&root), settings.retain_backups, flavor)
+        {
+            state.log("warning", format!("Backup cleanup failed: {error}"));
+            message.push_str(&format!(" Backup cleanup failed: {error}"));
+        }
+        state.log("info", format!("Restore {} completed: {}", flavor, message));
+        Ok(RestoreResult {
+            backup_id: result.backup_id,
+            message,
+        })
     })
     .await
 }
@@ -494,13 +672,65 @@ async fn read_logs(state: State<'_, Arc<AppState>>) -> Result<Vec<LogEntry>, Str
     run_blocking(move || Ok(state.logs())).await
 }
 
+/// Absolute path of the persistent log file, so the interface can tell the
+/// user where to find it for support.
+#[tauri::command]
+async fn log_file_path(state: State<'_, Arc<AppState>>) -> Result<String, String> {
+    let state = state.inner().clone();
+    run_blocking(move || {
+        Ok(persisted_log_path(&state.config_dir)
+            .to_string_lossy()
+            .to_string())
+    })
+    .await
+}
+
+/// Scans the configured game folders for temporary folders left behind by an
+/// operation interrupted by a crash or a power loss.
+fn find_interrupted_operations(settings: &Settings) -> Vec<InterruptedOperation> {
+    let mut found = Vec::new();
+    for flavor in Flavor::ALL {
+        let path = resolve_game_path(settings, flavor);
+        if path.as_os_str().is_empty() || !path.is_dir() {
+            continue;
+        }
+        for leftover in installer::find_leftover_temp_dirs(&path) {
+            found.push(InterruptedOperation {
+                flavor,
+                path: leftover.to_string_lossy().to_string(),
+            });
+        }
+    }
+    found
+}
+
+/// Leftover temporary folders from an operation interrupted by a crash.
+/// Detection only: nothing is deleted or rolled back automatically.
+#[tauri::command]
+async fn interrupted_operations(
+    state: State<'_, Arc<AppState>>,
+) -> Result<Vec<InterruptedOperation>, String> {
+    let state = state.inner().clone();
+    run_blocking(move || {
+        let settings = state.settings();
+        Ok(find_interrupted_operations(&settings))
+    })
+    .await
+}
+
 #[tauri::command]
 async fn check_for_updates(
     manifest_url: String,
+    notify: Option<bool>,
     app: AppHandle,
     state: State<'_, Arc<AppState>>,
 ) -> Result<UpdateCheckResult, String> {
     let notifications_enabled = state.settings().notifications_enabled;
+    // A manual check requested from the dashboard must not trigger a toast:
+    // the user just asked for the result and sees it in the interface.
+    // Only the background scheduler notifies (notify defaults to true for
+    // older callers that do not pass the flag).
+    let notify = notify.unwrap_or(true);
     let settings = state.settings();
     // Current versions are read from the WoW folders themselves.
     let versions = run_blocking(move || Ok(installed_versions(&settings))).await?;
@@ -518,7 +748,7 @@ async fn check_for_updates(
             updates::is_update_available(installed.as_deref(), &release.version)
         })
         .collect::<Vec<_>>();
-    if notifications_enabled && !new_releases.is_empty() {
+    if notifications_enabled && notify && !new_releases.is_empty() {
         let versions = new_releases
             .iter()
             .take(3)
@@ -625,6 +855,36 @@ fn resolve_flavor_path(path: PathBuf, flavor: Flavor) -> PathBuf {
     }
 }
 
+/// Fixed drive roots (C:\, D:\, ...) on Windows, so WoW installations on
+/// secondary disks are discovered too. Returns nothing on other platforms.
+///
+/// The drive type is checked with GetDriveTypeW rather than is_dir(): a
+/// disconnected network mapping answers is_dir() only after an SMB timeout
+/// (tens of seconds), and removable/optical drives are not worth scanning.
+#[cfg(windows)]
+fn fixed_drive_roots() -> Vec<PathBuf> {
+    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+    use windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED;
+    (b'C'..=b'Z')
+        .filter_map(|letter| {
+            let root = format!("{}:\\", letter as char);
+            let wide: Vec<u16> = root.encode_utf16().chain(std::iter::once(0)).collect();
+            // SAFETY: `wide` is a valid null-terminated UTF-16 string that
+            // outlives the call; GetDriveTypeW only reads it.
+            if unsafe { GetDriveTypeW(wide.as_ptr()) } != DRIVE_FIXED {
+                return None;
+            }
+            let path = PathBuf::from(&root);
+            path.is_dir().then_some(path)
+        })
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn fixed_drive_roots() -> Vec<PathBuf> {
+    Vec::new()
+}
+
 fn discover_common_install(flavor: Flavor) -> Option<PathBuf> {
     let mut roots = vec![
         PathBuf::from(r"C:\Program Files\World of Warcraft"),
@@ -640,6 +900,11 @@ fn discover_common_install(flavor: Flavor) -> Option<PathBuf> {
                 roots.push(base.join("World of Warcraft"));
             }
         }
+    }
+    // WoW is often installed on another disk: scan every existing drive root.
+    for drive in fixed_drive_roots() {
+        roots.push(drive.join("World of Warcraft"));
+        roots.push(drive.join("Games").join("World of Warcraft"));
     }
     roots
         .into_iter()
@@ -885,15 +1150,43 @@ fn show_main_window(app: &tauri::AppHandle) {
 
 pub fn run() {
     tauri::Builder::default()
+        // Single instance: a second launch focuses the existing window
+        // instead of running two instances, whose independent operation
+        // guards could otherwise interleave folder renames on the same game
+        // folders (and make each instance report the other's live staging
+        // folder as a crash leftover).
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            #[cfg(desktop)]
+            show_main_window(app);
+            #[cfg(not(desktop))]
+            let _ = app;
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
-            let state = AppState::new(config_dir)?;
+            let state = Arc::new(AppState::new(config_dir)?);
             // Shared behind an Arc so async commands can move a cheap clone
             // onto the blocking thread pool.
-            app.manage(Arc::new(state));
+            app.manage(state.clone());
+            // Detect leftovers of an operation interrupted by a crash during
+            // the previous session, and journal them for support.
+            {
+                let state = state.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    let settings = state.settings();
+                    for operation in find_interrupted_operations(&settings) {
+                        state.log(
+                            "warning",
+                            format!(
+                                "Leftover temporary folder from an interrupted operation detected: {}. Do not delete it before checking the backups and the game folders.",
+                                operation.path
+                            ),
+                        );
+                    }
+                });
+            }
             start_download_watcher(app.handle().clone());
             start_update_scheduler(app.handle().clone());
             #[cfg(desktop)]
@@ -913,6 +1206,8 @@ pub fn run() {
             list_backups,
             restore_backup,
             read_logs,
+            log_file_path,
+            interrupted_operations,
             check_for_updates,
             last_update_check,
             is_wow_running
@@ -964,6 +1259,146 @@ mod tests {
         // The refusal does not poison the lock: the next attempt succeeds.
         drop(running);
         assert!(state.begin_operation().is_ok());
+    }
+
+    #[test]
+    fn json_writes_are_atomic_and_leave_no_temporary_file() {
+        let temp = tempfile::tempdir().unwrap();
+        write_json_atomic(temp.path(), "settings.json", b"{\"a\":1}").unwrap();
+        assert_eq!(
+            fs::read(temp.path().join("settings.json")).unwrap(),
+            b"{\"a\":1}"
+        );
+        // Rewriting over an existing file works and keeps the new content.
+        write_json_atomic(temp.path(), "settings.json", b"{\"a\":2}").unwrap();
+        assert_eq!(
+            fs::read(temp.path().join("settings.json")).unwrap(),
+            b"{\"a\":2}"
+        );
+        // No temporary file is left behind.
+        let remaining = fs::read_dir(temp.path()).unwrap().count();
+        assert_eq!(remaining, 1);
+    }
+
+    #[test]
+    fn corrupted_settings_fall_back_to_defaults_with_a_logged_warning() {
+        let temp = tempfile::tempdir().unwrap();
+        fs::write(temp.path().join("settings.json"), b"not json").unwrap();
+        let state = AppState::new(temp.path().to_path_buf()).unwrap();
+        // Defaults are loaded...
+        assert!(state.settings().retail_path.is_none());
+        // ...and the fallback is journaled instead of being silent.
+        assert!(state.logs().iter().any(|entry| entry.level == "warning"
+            && entry.message.contains("settings.json could not be parsed")));
+    }
+
+    #[test]
+    fn logs_are_persisted_and_reloaded_after_a_restart() {
+        let temp = tempfile::tempdir().unwrap();
+        {
+            let state = AppState::new(temp.path().to_path_buf()).unwrap();
+            state.log("info", "first session entry");
+        }
+        let reloaded = AppState::new(temp.path().to_path_buf()).unwrap();
+        assert!(reloaded
+            .logs()
+            .iter()
+            .any(|entry| entry.message == "first session entry"));
+        assert!(persisted_log_path(temp.path()).is_file());
+    }
+
+    #[test]
+    fn settings_are_migrated_from_the_legacy_identifier_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let legacy = temp.path().join(LEGACY_IDENTIFIER_DIR);
+        let current = temp.path().join("io.github.minchaka27.auiupdater");
+        fs::create_dir_all(&legacy).unwrap();
+        let old = Settings {
+            retail_path: Some("C:/Games/WoW/_retail_".into()),
+            retain_backups: 7,
+            ..Settings::default()
+        };
+        fs::write(
+            legacy.join("settings.json"),
+            serde_json::to_vec_pretty(&old).unwrap(),
+        )
+        .unwrap();
+
+        let state = AppState::new(current.clone()).unwrap();
+        // The legacy settings are loaded...
+        assert_eq!(
+            state.settings().retail_path.as_deref(),
+            Some("C:/Games/WoW/_retail_")
+        );
+        assert_eq!(state.settings().retain_backups, 7);
+        // ...persisted in the new folder...
+        assert!(current.join("settings.json").is_file());
+        // ...and the migration is journaled.
+        assert!(state
+            .logs()
+            .iter()
+            .any(|entry| entry.message.contains("migrated")));
+    }
+
+    #[test]
+    fn existing_settings_are_never_overwritten_by_the_legacy_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let legacy = temp.path().join(LEGACY_IDENTIFIER_DIR);
+        let current = temp.path().join("io.github.minchaka27.auiupdater");
+        fs::create_dir_all(&legacy).unwrap();
+        fs::create_dir_all(&current).unwrap();
+        let old = Settings {
+            retain_backups: 9,
+            ..Settings::default()
+        };
+        fs::write(
+            legacy.join("settings.json"),
+            serde_json::to_vec_pretty(&old).unwrap(),
+        )
+        .unwrap();
+        let mine = Settings {
+            retain_backups: 3,
+            ..Settings::default()
+        };
+        fs::write(
+            current.join("settings.json"),
+            serde_json::to_vec_pretty(&mine).unwrap(),
+        )
+        .unwrap();
+
+        let state = AppState::new(current).unwrap();
+        assert_eq!(state.settings().retain_backups, 3);
+        assert!(!state
+            .logs()
+            .iter()
+            .any(|entry| entry.message.contains("migrated")));
+    }
+
+    #[test]
+    fn interrupted_operations_are_reported_without_deleting_anything() {
+        let temp = tempfile::tempdir().unwrap();
+        let retail = temp.path().join("_retail_");
+        let forever = temp.path().join("_forever_");
+        fs::create_dir_all(retail.join("Interface")).unwrap();
+        fs::create_dir_all(forever.join("Interface")).unwrap();
+        let leftover = retail.join(".aui-updater-transaction-1-2-3");
+        fs::create_dir_all(&leftover).unwrap();
+
+        // Both flavors are configured so the scan never falls back to
+        // probing real drives.
+        let settings = Settings {
+            retail_path: Some(retail.to_string_lossy().to_string()),
+            forever_path: Some(forever.to_string_lossy().to_string()),
+            ..Settings::default()
+        };
+
+        let found = find_interrupted_operations(&settings);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].flavor, Flavor::Retail);
+        assert!(found[0].path.contains(".aui-updater-transaction-"));
+        // Detection never deletes anything.
+        assert!(leftover.is_dir());
+        assert!(retail.join("Interface").is_dir());
     }
 
     #[test]

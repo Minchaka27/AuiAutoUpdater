@@ -14,8 +14,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Check version consistency across package.json / Cargo.toml / tauri.conf.json
+        run: npm run check:versions
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm test
       - run: npm run build
+      - name: Audit production npm dependencies (blocking)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Report dev dependency advisories (non-blocking)
+        continue-on-error: true
+        run: |
+          echo "::warning::Dev dependency advisories are reported here but do not fail the build."
+          echo "They affect build/test tooling only (vite, vitest), never the shipped application."
+          echo "Tracked in the dependency-migration issue; Dependabot also alerts on them."
+          npm audit
 
   rust:
     runs-on: windows-latest
@@ -31,3 +44,12 @@ jobs:
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
       - run: cargo test --manifest-path src-tauri/Cargo.toml
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - name: Install cargo-audit (prebuilt binary)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Audit Rust dependencies (RustSec advisory database)
+        # Run from src-tauri/, where Cargo.toml lives. Exits non-zero on
+        # vulnerabilities.
+        working-directory: src-tauri
+        run: cargo audit

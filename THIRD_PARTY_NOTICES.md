@@ -2,7 +2,7 @@
 
 AuiUpdater notably uses the following projects, subject to their own licenses:
 
-- [Tauri](https://tauri.app/) and its plugins - Apache-2.0 or MIT depending on the components;
+- [Tauri](https://tauri.app/) and its plugins (dialog, notification, updater, single-instance) - Apache-2.0 or MIT depending on the components;
 - [React](https://react.dev/) - MIT;
 - [Vite](https://vite.dev/) - MIT;
 - [TypeScript](https://www.typescriptlang.org/) - Apache-2.0;
@@ -11,6 +11,8 @@ AuiUpdater notably uses the following projects, subject to their own licenses:
 - [zip](https://github.com/zip-rs/zip) - MIT;
 - [reqwest](https://reqwest.rs/) and [rustls](https://github.com/rustls/rustls) - licenses of their respective projects;
 - [winreg](https://github.com/gents83/winreg) - MIT;
+- [windows-sys](https://github.com/microsoft/windows-rs) - MIT or Apache-2.0;
+- [tempfile](https://github.com/Stebalien/tempfile) - MIT or Apache-2.0;
 - [webbrowser](https://github.com/amodm/webbrowser-rs) - MIT or Apache-2.0;
 - [tiny_http](https://github.com/tiny-http/tiny-http) - MIT or Apache-2.0, used only for tests.
 
