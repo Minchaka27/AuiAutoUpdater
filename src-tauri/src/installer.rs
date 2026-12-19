@@ -312,11 +312,9 @@ pub fn list_backups(backup_root: &Path) -> CoreResult<Vec<BackupEntry>> {
         {
             continue;
         }
-        let size = path_size(&path).unwrap_or(0);
-        backups.push(BackupEntry {
-            size_bytes: size,
-            ..metadata.entry(&path)
-        });
+        // The size recorded in backup.json is authoritative: walking the
+        // backup tree on every listing is slow for gigabyte-sized backups.
+        backups.push(metadata.entry(&path));
     }
 
     backups.sort_by(|left, right| right.created_at.cmp(&left.created_at));
@@ -343,27 +341,40 @@ pub fn restore_backup(
         return invalid("This backup belongs to another WoW folder. Select the original folder.");
     }
 
+    // Only the folders recorded as present in the backup are restored. A
+    // folder that did not exist when the backup was taken may hold data
+    // created afterwards (WTF settings, addons...): it must not be removed.
+    let mut folders = Vec::new();
+    let mut left_untouched = Vec::new();
+    for folder in GAME_FOLDERS {
+        let record = metadata.folders.get(folder).ok_or_else(|| {
+            CoreError::InvalidInput(format!("The backup does not contain the {folder} folder."))
+        })?;
+        if record.present {
+            folders.push(folder);
+        } else {
+            left_untouched.push(folder);
+        }
+    }
+    if folders.is_empty() {
+        return invalid("The backup does not contain any folder to restore.");
+    }
+
     // A restore is itself reversible: we back up the current state first.
     let safety = create_backup(&game, flavor, &backup_root, None)?;
     let staging = create_unique_directory(&game, ".aui-updater-restore-staging-")?;
     let transaction = create_unique_directory(&game, ".aui-updater-restore-transaction-")?;
-    let folders = GAME_FOLDERS;
 
     let operation = (|| -> CoreResult<()> {
         let files = backup_path.join("files");
-        for folder in folders {
-            let record = metadata.folders.get(folder).ok_or_else(|| {
-                CoreError::InvalidInput(format!("The backup does not contain the {folder} folder."))
-            })?;
-            if record.present {
-                let source = files.join(folder);
-                if !source.is_dir() {
-                    return invalid(format!(
-                        "The backed-up folder {folder} is missing or invalid."
-                    ));
-                }
-                copy_recursive(&source, &staging.join(folder))?;
+        for &folder in &folders {
+            let source = files.join(folder);
+            if !source.is_dir() {
+                return invalid(format!(
+                    "The backed-up folder {folder} is missing or invalid."
+                ));
             }
+            copy_recursive(&source, &staging.join(folder))?;
         }
         write_journal(&transaction, "restore", flavor, &folders, "ready")?;
         apply_folders(&game, &staging, &transaction, &folders)?;
@@ -381,12 +392,21 @@ pub fn restore_backup(
 
     let _ = fs::remove_dir_all(&staging);
     let _ = fs::remove_dir_all(&transaction);
-    Ok(RestoreResult {
-        backup_id: backup_id.to_string(),
-        message: format!(
+    let message = if left_untouched.is_empty() {
+        format!(
             "Backup restored. The previous state was kept in safety backup {}.",
             safety.id
-        ),
+        )
+    } else {
+        format!(
+            "Backup restored. The previous state was kept in safety backup {}. Folders absent from this backup were left untouched: {}.",
+            safety.id,
+            left_untouched.join(", ")
+        )
+    };
+    Ok(RestoreResult {
+        backup_id: backup_id.to_string(),
+        message,
     })
 }
 
@@ -823,6 +843,74 @@ mod tests {
         assert!(list_backups(&backups).unwrap().len() >= 2);
         // The restored Interface folder predates the marker: no pack detected.
         assert_eq!(read_installed_version(&game, Flavor::Retail), None);
+    }
+
+    #[test]
+    fn restore_leaves_folders_absent_from_the_backup_untouched() {
+        let temp = tempdir().unwrap();
+        let game = temp.path().join("_retail_");
+        let backups = temp.path().join("backups");
+        fs::create_dir_all(game.join("Interface/AddOns/Old")).unwrap();
+        fs::create_dir_all(game.join("Fonts")).unwrap();
+        fs::write(game.join("Interface/AddOns/Old/old.lua"), b"old").unwrap();
+        fs::write(game.join("Fonts/old.ttf"), b"old-font").unwrap();
+
+        // The backup is taken while the game has no WTF folder yet.
+        let backup = create_backup(&game, Flavor::Retail, &backups, None).unwrap();
+        assert!(!backup.folders["WTF"].present);
+
+        // The game later gains a WTF folder that the backup cannot describe.
+        fs::create_dir_all(game.join("WTF/Account")).unwrap();
+        fs::write(game.join("WTF/Account/SavedVariables.lua"), b"keep-me").unwrap();
+
+        let restored = restore_backup(&backup.id, &backups, &game, Flavor::Retail).unwrap();
+        assert_eq!(
+            fs::read(game.join("WTF/Account/SavedVariables.lua")).unwrap(),
+            b"keep-me"
+        );
+        assert!(game.join("Interface/AddOns/Old/old.lua").is_file());
+        assert!(restored.message.contains("left untouched"));
+        assert!(restored.message.contains("WTF"));
+    }
+
+    #[test]
+    fn restore_refuses_a_backup_without_any_folder() {
+        let temp = tempdir().unwrap();
+        let game = temp.path().join("_retail_");
+        let backups = temp.path().join("backups");
+        fs::create_dir_all(&game).unwrap();
+        fs::write(game.join(".flavor.info"), b"info").unwrap();
+
+        let backup = create_backup(&game, Flavor::Retail, &backups, None).unwrap();
+        assert!(backup.folders.values().all(|record| !record.present));
+        assert!(restore_backup(&backup.id, &backups, &game, Flavor::Retail).is_err());
+        // The refusal happens before any safety backup or temporary folder.
+        assert_eq!(list_backups(&backups).unwrap().len(), 1);
+        assert_eq!(fs::read_dir(&game).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn backup_size_is_read_from_the_manifest_without_rescanning() {
+        let (_temp, game, backups) = fixture();
+        let metadata = create_backup(&game, Flavor::Retail, &backups, None).unwrap();
+        let expected: u64 = metadata
+            .folders
+            .values()
+            .map(|folder| folder.size_bytes)
+            .sum();
+        assert!(expected > 0);
+        let listed = list_backups(&backups).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].size_bytes, expected);
+
+        // The reported size no longer depends on the files still on disk.
+        fs::remove_file(
+            backups
+                .join(&listed[0].id)
+                .join("files/Interface/AddOns/Old/old.lua"),
+        )
+        .unwrap();
+        assert_eq!(list_backups(&backups).unwrap()[0].size_bytes, expected);
     }
 
     #[test]
