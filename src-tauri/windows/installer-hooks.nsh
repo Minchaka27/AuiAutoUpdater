@@ -92,6 +92,9 @@ FunctionEnd
   ; its own OUT_DIR, not here). That target-root path is stable across
   ; profiles, so this File resolves for local debug builds and CI release
   ; builds alike (a hardcoded target\release path broke debug builds).
+  ; Limit: builds with an explicit --target <triple> stage the DLL under
+  ; target/<triple>\ instead; copy it to target\ manually before bundling
+  ; such a build (see the note in src-tauri/build.rs).
   File "/oname=$INSTDIR\WebView2Loader.dll" "${TAURIDIR}\target\WebView2Loader.dll"
 !macroend
 

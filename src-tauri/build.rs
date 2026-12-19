@@ -23,6 +23,12 @@ fn main() {
     // at the target root (target/), because the NSIS hook cannot know which
     // profile (debug or release) produced the binary: a single stable path
     // works for local debug builds and CI release builds alike.
+    //
+    // Known limit: with an explicit `--target <triple>`, the profile directory
+    // becomes target/<triple>/<profile> and the target-root copy lands in
+    // target/<triple>/, while the NSIS hook reads ${TAURIDIR}\target\
+    // WebView2Loader.dll. Builds with --target therefore need the DLL copied
+    // to target/ manually (or a hook generated per target) before bundling.
     if let Err(error) = stage_webview2_loader() {
         println!("cargo:warning=could not stage WebView2Loader.dll: {error}");
     }
