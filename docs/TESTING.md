@@ -61,19 +61,28 @@ The real check of the official changelog was then performed in the WebView with 
 
 Production builds and NSIS installers were also generated. The release executables passed the Retail choice and the "Ignore" button, then the final build validated the real check of the official changelog in the WebView, without crash or installation. A transient TLS error appeared during the trials; the "Retry" button and the following check confirmed that it was not a persistent failure.
 
-## Blocking validation before a public release
+## Runtime validation on a real installation
+
+The maintainer has exercised the destructive path end-to-end on their own
+real World of Warcraft installation, with a legally obtained official pack,
+and reports it working:
+
+- installation of the pack through AuiUpdater;
+- update over an existing pack;
+- rollback / restore of the backup created before the installation.
+
+## Still blocking before a public release
 
 The CI workflow and the Release workflow's `verify` job run every automated
 check on each push and on the tagged commit, but **they do not replace the
-following manual checks, which are blocking before any public release**:
+following manual checks, which remain blocking before any public release**:
 
-1. Use two disposable `_retail_` and `_forever_` copies, never the user's only installation.
+1. Use two disposable `_retail_` and `_forever_` copies for any further destructive testing, never the user's only installation.
 2. Completely close WoW and verify the blocking if the game remains open.
-3. Use a legally obtained official pack, compare its hash and test installation then restoration. **Never done so far — the most critical destructive path has not been exercised end-to-end on a real installation.**
-4. Check the personal addons moved with `Interface`, as well as the `/aui` profiles in game.
-5. Test a network outage, a nearly full disk, a corrupted archive and a write-protected folder.
-6. Interrupt an installation mid-way (kill the process or power off between the two folder renames), relaunch AuiUpdater and verify the startup detection logs the leftover `.aui-updater-*` folders and shows the warning banner.
-7. Test notifications and automatic startup on a test Windows account.
-8. **Sign the executable and the installer with an Authenticode certificate** (not configured yet), then verify SmartScreen and the AuiUpdater update across two successive versions.
+3. Check the personal addons moved with `Interface`, as well as the `/aui` profiles in game.
+4. Test a network outage, a nearly full disk, a corrupted archive and a write-protected folder.
+5. Interrupt an installation mid-way (kill the process or power off between the two folder renames), relaunch AuiUpdater and verify the startup detection logs the leftover `.aui-updater-*` folders and shows the warning banner.
+6. Test notifications and automatic startup on a test Windows account.
+7. **Sign the executable and the installer with an Authenticode certificate** (not configured yet), then verify SmartScreen and the AuiUpdater application self-update across two successive versions.
 
-No paid official archive is needed in CI and no real pack was used during the automated tests.
+No paid official archive is needed in CI.
