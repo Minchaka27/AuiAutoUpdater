@@ -1,0 +1,111 @@
+# Changelog
+
+All notable changes to AuiUpdater are documented in this file. The format is
+based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
+project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Detection of temporary folders left behind by an installation or restore
+  interrupted by a crash or power loss: logged at startup and surfaced in the
+  interface with recovery guidance (detection only, nothing is deleted or
+  rolled back automatically).
+- Persistent log file (`aui-updater.log` in the config folder, JSON lines,
+  capped size): logs survive a restart and can be attached to a support
+  request; the Logs view shows the file path.
+- Error boundary around the interface: a render exception now shows a clear
+  message and a reload button instead of a blank window.
+- Focus trap in the modal dialogs (ConfirmDialog, DownloadPrompt,
+  CloseDialog): Tab / Shift+Tab stay inside the dialog.
+- ESLint, Prettier, `npm run check:versions` (version consistency across
+  package.json / Cargo.toml / tauri.conf.json), Dependabot, a pull request
+  template and this changelog.
+- CI gates: lint, format check, version consistency, `npm audit` and
+  `cargo audit` (RustSec) now run on every push and pull request.
+- The Release workflow now runs the full verification suite on the tagged
+  commit before building, and leaves the release as a **draft published
+  manually** by a maintainer (no more automatic publication to all users).
+
+### Changed
+
+- The application identifier changes from `gg.atrocity.auiupdater` to
+  `io.github.minchaka27.auiupdater` (the project is not affiliated with
+  Atrocity). **Breaking**: the config folder moves, so existing users must
+  re-enter their paths in Settings; previously created backups remain on
+  disk at their old location.
+- The production CSP no longer allows `localhost:1420`; the dev server
+  origins moved to `devCsp` (used only by `tauri dev`).
+- Settings and update-cache files are written atomically (temporary file +
+  rename); a corrupted `settings.json` now falls back to defaults with a
+  logged warning instead of silently resetting every path.
+- Backup retention is also applied after a restore (the safety backup
+  created by a restore is now pruned like installation backups).
+- A manual "Check for updates" click no longer triggers a Windows
+  notification; only the background scheduler notifies.
+- WoW installation detection also scans the root of every existing drive
+  (D:, E:, …), not only the C: drive.
+- The NSIS installer hook reads `WebView2Loader.dll` from a profile-independent
+  path (`target\WebView2Loader.dll`), fixing local debug builds.
+- The Cargo package description is now in English (project language rule).
+
+### Fixed
+
+- docs/RELEASING.md described a `<app>_<version>_x64-setup.exe.zip` updater
+  package that the release does not contain; the documented artifacts now
+  match what the workflow actually publishes.
+- SECURITY.md claimed builds were not published via an automatic update
+  mechanism, contradicting README and RELEASING.md.
+
+## [0.4.1] - 2026-12-19
+
+### Fixed
+
+- Preserve existing addons and fonts during pack installation.
+
+## [0.4.0] - 2026-12-19
+
+### Added
+
+- Improved update workflow and tray behavior.
+
+## [0.3.1] - 2026-12-19
+
+### Fixed
+
+- Release process fixes.
+
+## [0.3.0] - 2026-12-19
+
+### Added
+
+- Application self-update from signed GitHub releases (tauri-plugin-updater).
+
+## [0.2.1] - 2026-12-19
+
+### Fixed
+
+- Initial stabilization release.
+
+## [0.2.0] - 2026-12-19
+
+### Added
+
+- Backups and restore, downloads monitoring.
+
+## [0.1.0] - 2026-12-19
+
+### Added
+
+- First working version: dashboard, Retail/Forever install flow, settings,
+  logs.
+
+[Unreleased]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.3.1...v0.4.0
+[0.3.1]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.2.1...v0.3.0
+[0.2.1]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Minchaka27/AuiAutoUpdater/releases/tag/v0.1.0
