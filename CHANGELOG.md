@@ -6,6 +6,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-19
+
 ### Added
 
 - Detection of temporary folders left behind by an installation or restore
@@ -121,7 +123,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - First working version: dashboard, Retail/Forever install flow, settings,
   logs.
 
-[Unreleased]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.3.0...v0.3.1
