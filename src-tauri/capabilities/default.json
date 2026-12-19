@@ -1,9 +1,11 @@
 {
   "identifier": "default",
-  "description": "Permissions minimales pour la fenêtre principale d'AuiUpdater",
+  "description": "Minimal permissions for the AuiUpdater main window",
   "windows": ["main"],
   "permissions": [
     "core:default",
+    "core:window:allow-minimize",
+    "core:window:allow-close",
     "dialog:default",
     "notification:default",
     "updater:default"

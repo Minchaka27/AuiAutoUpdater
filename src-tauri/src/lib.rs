@@ -511,8 +511,13 @@ fn ensure_wow_closed() -> Result<(), String> {
 
 #[cfg(windows)]
 fn wow_running() -> Result<bool, String> {
+    use std::os::windows::process::CommandExt;
+    // Without this flag, every `tasklist` call flashes a console window and
+    // steals focus, because the release build runs without a console.
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let output = std::process::Command::new("tasklist")
         .args(["/FO", "CSV", "/NH"])
+        .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|error| format!("Unable to check WoW processes: {error}"))?;
     if !output.status.success() {
