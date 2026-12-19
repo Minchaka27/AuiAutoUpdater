@@ -2,7 +2,7 @@
 name = "aui-updater"
 version = "0.4.1"
 edition = "2021"
-description = "Compagnon local et open source pour les packs atrocityUI"
+description = "Local, open-source companion for installing atrocityUI packs on World of Warcraft"
 license = "MIT"
 
 [lib]
@@ -34,11 +34,11 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 url = "2"
 webbrowser = "1"
 tokio = { version = "1", features = ["time"] }
+tempfile = "3"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
 
 [dev-dependencies]
-tempfile = "3"
 tauri = { version = "2", features = ["test"] }
 tiny_http = "0.12"
