@@ -7,6 +7,44 @@ Unofficial, free and open source Windows companion for locally installing atroci
 
 AuiUpdater contains no atrocityUI pack and does not bypass the official site's subscription. To use a pack, download it from your account at [atrocity.gg/perks](https://atrocity.gg/perks). The application can open this page in your usual browser and then detect the ZIP in Downloads; the download click and the installation confirmation remain manual.
 
+## How it works
+
+AuiUpdater assists you through the whole installation flow — from detecting the downloaded pack to backing up your current addons and installing the new ones safely.
+
+### 1. Dashboard — overview of your installations
+
+The Dashboard shows the status of both WoW installations (Retail and Forever), the detected pack versions, and the latest official changelog entries.
+
+![Dashboard](docs/screenshots/01-dashboard.png)
+
+### 2. Install — guided 3-step flow
+
+The Retail / Forever views guide you through three steps:
+
+1. **Game folder** — select and validate your `_retail_` or `_forever_` folder.
+2. **Addon ZIP archive** — pick the ZIP downloaded from atrocity.gg (or let the Downloads watcher detect it automatically). The archive is inspected: SHA-256 fingerprint, path safety, link detection.
+3. **Installation** — confirm the installation. AuiUpdater backs up your current `Interface`, `Fonts` and `WTF` folders first, then replaces `Interface` and `Fonts` with the new pack. Rollback is automatic on handled errors.
+
+![Retail install flow](docs/screenshots/02-retail.png)
+
+### 3. Backups — one-click restore
+
+Every installation creates a timestamped backup stored **outside** the WoW folder. The Backups view lists all backups with their size, version and origin, and lets you restore any of them with a single click (a safety backup of the current state is taken first).
+
+![Backups](docs/screenshots/03-backups.png)
+
+### Workflow at a glance
+
+```mermaid
+flowchart LR
+    A[Download ZIP from atrocity.gg/perks] --> B[AuiUpdater detects it in Downloads]
+    B --> C{Choose Retail or Forever}
+    C --> D[Inspect ZIP: SHA-256, paths, links]
+    D --> E[Backup Interface, Fonts, WTF]
+    E --> F[Install pack with rollback on error]
+    F --> G[Launch WoW and type /aui install]
+```
+
 ## Prerequisites
 
 ### End users (running the installer)
