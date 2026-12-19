@@ -88,7 +88,9 @@ pub(crate) fn analyze_archive(archive: &mut ZipArchive<File>) -> CoreResult<Arch
 
     for index in 0..entry_count {
         let entry = archive.by_index(index)?;
-        let raw_name = entry.name().to_string();
+        // zip 9 decodes the entry name lazily: it can fail on invalid
+        // encodings, which we treat as a refused archive.
+        let raw_name = entry.name()?.to_string();
         let normalized = normalize_zip_path(&raw_name)?;
         let is_dir = entry.is_dir() || raw_name.ends_with('/');
         let size = entry.size();
