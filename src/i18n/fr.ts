@@ -37,6 +37,11 @@ export const fr: Record<string, string> = {
   'app.settingsUnavailable': 'Paramètres inaccessibles',
   'app.dismissDownloadError': 'Impossible d’ignorer ce téléchargement : {error}',
   'app.useDownloadError': 'Impossible d’utiliser ce téléchargement : {error}',
+  'app.closeDialogTitle': 'Fermer AuiUpdater',
+  'app.closeDialogBody':
+    'Réduisez la fenêtre pour garder AuiUpdater actif dans la barre des tâches, ou quittez complètement l’application.',
+  'app.closeDialogMinimize': 'Réduire',
+  'app.closeDialogQuit': 'Tout fermer',
 
   // Barre latérale.
   'sidebar.tagline': 'Addons WoW, simplement.',

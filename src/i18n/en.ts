@@ -37,6 +37,11 @@ export const en: Record<string, string> = {
   'app.settingsUnavailable': 'Settings unavailable',
   'app.dismissDownloadError': 'Could not dismiss this download: {error}',
   'app.useDownloadError': 'Could not use this download: {error}',
+  'app.closeDialogTitle': 'Close AuiUpdater',
+  'app.closeDialogBody':
+    'Minimize the window to keep AuiUpdater running in the taskbar, or quit the application completely.',
+  'app.closeDialogMinimize': 'Minimize',
+  'app.closeDialogQuit': 'Quit completely',
 
   // Sidebar.
   'sidebar.tagline': 'WoW addons, made simple.',
