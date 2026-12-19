@@ -438,7 +438,6 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
             </Button>
           </div>
         )}
-
       </Card>
 
       <Modal
