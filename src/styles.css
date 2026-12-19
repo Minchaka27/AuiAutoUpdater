@@ -304,16 +304,16 @@ h3 {
   width: 100%;
   max-width: 1080px;
   margin: 0 auto;
-  padding: 28px 32px 56px;
+  padding: 20px 28px 24px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 
 /* ---------- Page headers ---------- */
@@ -327,7 +327,7 @@ h3 {
 }
 .page-title {
   margin: 0 0 4px;
-  font-size: 25px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -349,11 +349,11 @@ h3 {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 20px 22px;
+  padding: 16px 20px;
   min-width: 0;
 }
 .card-title {
-  margin: 0 0 14px;
+  margin: 0 0 10px;
   font-size: 16px;
   font-weight: 650;
 }
@@ -368,12 +368,40 @@ h3 {
 .card-header-row .card-title {
   margin: 0;
 }
+.updates-card-header {
+  align-items: center;
+}
+.card-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 4px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.icon-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
 .card-actions {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .card-grid {
@@ -385,7 +413,7 @@ h3 {
 .flavor-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 .flavor-card-header {
   display: flex;
@@ -435,7 +463,7 @@ h3 {
 .detail-list {
   display: grid;
   grid-template-columns: minmax(120px, auto) 1fr;
-  gap: 8px 18px;
+  gap: 6px 16px;
   margin: 0;
   font-size: 14px;
 }
@@ -615,6 +643,11 @@ h3 {
 .input-row .input {
   flex: 1 1 220px;
   width: auto;
+}
+select.input {
+  width: auto;
+  max-width: 320px;
+  cursor: pointer;
 }
 
 /* ---------- Toggles ---------- */
@@ -1062,10 +1095,14 @@ h3 {
 /* ---------- Updates ---------- */
 
 .update-result {
-  margin-top: 14px;
+  margin-top: 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+}
+.update-hint {
+  margin: 0 0 10px;
+  font-size: 13px;
 }
 .update-result p {
   margin: 0;
@@ -1076,28 +1113,37 @@ h3 {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
 }
 .release-item {
-  padding: 14px 16px;
-  border: 1px solid var(--border-strong);
+  padding: 8px 12px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-soft);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
-.release-head {
+.release-row {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 .release-version {
   font-weight: 700;
   color: var(--accent);
 }
+.release-date {
+  font-size: 13px;
+}
 .release-sha {
+  font-size: 12px;
+}
+.release-url-text {
+  flex: 1;
+  min-width: 80px;
   font-size: 12px;
 }
 .release-details summary {
@@ -1119,29 +1165,20 @@ h3 {
   white-space: pre-wrap;
 }
 
-/* Assisted download, merged into the Updates card (DashboardView).
-   Grayed out while no published release is newer than the installed packs. */
-.assisted-download {
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border-strong);
+/* Help modal sections (DashboardView). */
+.modal-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
-.assisted-download-title {
+.modal-section + .modal-section {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.modal-section-title {
   margin: 0;
   font-size: 14px;
   font-weight: 650;
-}
-.assisted-download p {
-  margin: 0;
-}
-.assisted-download .card-actions {
-  margin-top: 6px;
-}
-.assisted-download-disabled {
-  opacity: 0.55;
 }
 
 /* Shared download progress bar (components/AppUpdateFooter.tsx). */
@@ -1168,13 +1205,6 @@ h3 {
   100% {
     margin-left: 100%;
   }
-}
-.release-url {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 13px;
 }
 
 /* ---------- Modal ---------- */

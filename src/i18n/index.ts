@@ -1,6 +1,7 @@
 import {
   createContext,
   createElement,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -33,6 +34,48 @@ export function detectLocale(): Locale {
   return primary.toLowerCase().startsWith('fr') ? 'fr' : 'en';
 }
 
+const LOCALE_STORAGE_KEY = 'aui-updater-locale';
+
+/** Reads the persisted locale override ('en' | 'fr'), or null for automatic detection. */
+export function getLocaleOverride(): Locale | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
+    return stored === 'en' || stored === 'fr' ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Persists the locale override; pass null to return to automatic detection. */
+export function setLocaleOverride(locale: Locale | null): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (locale === null) localStorage.removeItem(LOCALE_STORAGE_KEY);
+    else localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+  } catch {
+    // Storage unavailable: the override applies for the session only.
+  }
+}
+
+/** Active locale: persisted override when set, OS/WebView language otherwise. */
+export function resolveLocale(): Locale {
+  return getLocaleOverride() ?? detectLocale();
+}
+
+/**
+ * Applies a locale preference: persists the override ('en' | 'fr') or clears it
+ * ('auto'), and returns the effective locale.
+ */
+export function applyLocalePreference(next: Locale | 'auto'): Locale {
+  if (next === 'auto') {
+    setLocaleOverride(null);
+    return detectLocale();
+  }
+  setLocaleOverride(next);
+  return next;
+}
+
 function interpolate(template: string, params?: Record<string, string | number>): string {
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string) => {
@@ -59,7 +102,7 @@ export function translate(
  * by I18nProvider. It lets non-React modules (e.g. the lib/tauri.ts web preview
  * messages, or components rendered outside the provider) translate too.
  */
-let activeLocale: Locale = detectLocale();
+let activeLocale: Locale = resolveLocale();
 
 /** Returns the currently active locale. */
 export function getActiveLocale(): Locale {
@@ -71,6 +114,8 @@ export const t: TranslateFn = (key, params) => translate(activeLocale, key, para
 
 interface I18nContextValue {
   locale: Locale;
+  /** Forces a locale ('en' | 'fr') or returns to automatic detection ('auto'). */
+  setLocale: (locale: Locale | 'auto') => void;
   t: TranslateFn;
 }
 
@@ -81,16 +126,20 @@ const I18nContext = createContext<I18nContextValue | null>(null);
  * Also sets document.documentElement.lang to the active locale.
  */
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale] = useState<Locale>(() => detectLocale());
+  const [locale, setLocaleState] = useState<Locale>(() => resolveLocale());
 
   useEffect(() => {
     activeLocale = locale;
     document.documentElement.lang = locale;
   }, [locale]);
 
+  const setLocale = useCallback((next: Locale | 'auto') => {
+    setLocaleState(applyLocalePreference(next));
+  }, []);
+
   const value = useMemo<I18nContextValue>(
-    () => ({ locale, t: (key, params) => translate(locale, key, params) }),
-    [locale],
+    () => ({ locale, setLocale, t: (key, params) => translate(locale, key, params) }),
+    [locale, setLocale],
   );
 
   return createElement(I18nContext.Provider, { value }, children);

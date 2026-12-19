@@ -53,7 +53,7 @@ export const fr: Record<string, string> = {
   'errorBoundary.reload': 'Recharger l’interface',
 
   // Barre latérale.
-  'sidebar.tagline': 'Addons WoW, simplement.',
+  'sidebar.tagline': 'Votre compagnon atrocityUI',
   'sidebar.navLabel': 'Navigation principale',
   'sidebar.dashboard': 'Dashboard',
   'sidebar.retail': 'Retail',
@@ -111,14 +111,14 @@ export const fr: Record<string, string> = {
   'dashboard.updatesDisabled':
     'Vérification des versions désactivée. Réactivez le changelog officiel ou ajoutez un manifeste dans les paramètres.',
   'dashboard.assistedDownload': 'Téléchargement assisté',
+  'dashboard.helpTitle': 'Aide',
   'dashboard.assistedDownloadBody':
     'Ouvre Perks dans ton navigateur habituel, où ta session est déjà connectée. Clique une fois sur Download : AuiUpdater détectera le ZIP stable, sans lire tes cookies ni piloter le navigateur.',
   'dashboard.watchedFolder': 'Dossier surveillé : {path}',
   'dashboard.watchDisabled': 'Surveillance Downloads désactivée ou dossier non configuré.',
-  'dashboard.configureDownloads': 'Configurer Downloads',
   'dashboard.updateAvailableFor': 'Mise à jour disponible : {flavors}.',
-  'dashboard.noUpdateAvailable':
-    'Rien à mettre à jour pour le moment : le téléchargement assisté reste grisé jusqu’à ce qu’une version plus récente soit détectée. Lancez une vérification pour actualiser.',
+  'dashboard.noUpdateHint':
+    'Aucune version plus récente détectée : lancez une vérification pour activer le téléchargement assisté.',
   'dashboard.howItWorks': 'Comment ça marche',
   'dashboard.step1a': 'Téléchargez l’archive ZIP d’',
   'dashboard.step1b': 'depuis votre compte sur',
@@ -288,6 +288,10 @@ export const fr: Record<string, string> = {
   'settings.intervalLabel': 'Intervalle de vérification (minutes)',
   'settings.intervalHint': '0 désactive la vérification automatique.',
   'settings.preferences': 'Préférences',
+  'settings.languageLabel': 'Langue',
+  'settings.languageHint':
+    'Appliquée immédiatement et mémorisée. « Auto » suit la langue d’affichage de Windows.',
+  'settings.languageAuto': 'Auto (langue du système)',
   'settings.notificationsLabel': 'Notifications',
   'settings.notificationsDesc':
     'Afficher une notification lorsqu’une nouvelle version est disponible.',

@@ -53,7 +53,7 @@ export const en: Record<string, string> = {
   'errorBoundary.reload': 'Reload the interface',
 
   // Sidebar.
-  'sidebar.tagline': 'WoW addons, made simple.',
+  'sidebar.tagline': 'Your atrocityUI companion',
   'sidebar.navLabel': 'Main navigation',
   'sidebar.dashboard': 'Dashboard',
   'sidebar.retail': 'Retail',
@@ -111,14 +111,14 @@ export const en: Record<string, string> = {
   'dashboard.updatesDisabled':
     'Version checking is disabled. Re-enable the official changelog or add a manifest in the settings.',
   'dashboard.assistedDownload': 'Assisted download',
+  'dashboard.helpTitle': 'Help',
   'dashboard.assistedDownloadBody':
     'Opens Perks in your usual browser, where your session is already logged in. Click Download once: AuiUpdater will detect the stable ZIP, without reading your cookies or driving the browser.',
   'dashboard.watchedFolder': 'Watched folder: {path}',
   'dashboard.watchDisabled': 'Downloads monitoring is disabled or the folder is not configured.',
-  'dashboard.configureDownloads': 'Configure Downloads',
   'dashboard.updateAvailableFor': 'Update available: {flavors}.',
-  'dashboard.noUpdateAvailable':
-    'Nothing to update right now: the assisted download stays grayed out until a newer version is detected. Run a check to refresh.',
+  'dashboard.noUpdateHint':
+    'No newer version detected: run a check to enable the assisted download.',
   'dashboard.howItWorks': 'How it works',
   'dashboard.step1a': 'Download the ',
   'dashboard.step1b': 'ZIP archive from your account on',
@@ -286,6 +286,10 @@ export const en: Record<string, string> = {
   'settings.intervalLabel': 'Check interval (minutes)',
   'settings.intervalHint': '0 disables automatic checking.',
   'settings.preferences': 'Preferences',
+  'settings.languageLabel': 'Language',
+  'settings.languageHint':
+    'Applied immediately and remembered. "Auto" follows the Windows display language.',
+  'settings.languageAuto': 'Auto (system language)',
   'settings.notificationsLabel': 'Notifications',
   'settings.notificationsDesc': 'Show a notification when a new version is available.',
   'settings.launchOnStartupLabel': 'Launch on startup',

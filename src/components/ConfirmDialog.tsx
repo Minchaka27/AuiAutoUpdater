@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { TriangleAlert, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useFocusTrap } from '../lib/useFocusTrap';
@@ -31,6 +31,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     onCancel,
   } = props;
   const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   // Keep Tab / Shift+Tab inside the dialog while it is open.
   useFocusTrap(dialogRef, open);
 
@@ -40,9 +41,15 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
       if (event.key === 'Escape' && !busy) onCancel();
     };
     document.addEventListener('keydown', onKey);
-    dialogRef.current?.focus();
     return () => document.removeEventListener('keydown', onKey);
   }, [open, busy, onCancel]);
+
+  // Initial focus only when the dialog opens: a new onCancel identity (parent
+  // re-render) must not steal the focus back to the container.
+  useEffect(() => {
+    if (!open) return;
+    dialogRef.current?.focus();
+  }, [open]);
 
   if (!open) return null;
 
@@ -58,12 +65,14 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         className="modal"
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
         ref={dialogRef}
         tabIndex={-1}
       >
         <div className="modal-header">
-          <h2 className="modal-title">{title}</h2>
+          <h2 className="modal-title" id={titleId}>
+            {title}
+          </h2>
           <button
             type="button"
             className="modal-close"

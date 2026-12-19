@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import {
   CircleCheck,
+  CircleHelp,
   Copy,
   ExternalLink,
   Globe,
@@ -18,10 +19,11 @@ import {
   isWowRunning,
   openDownloadPage,
 } from '../lib/tauri';
-import { cx, errorMessage, formatDateTime, truncateMiddle } from '../lib/format';
+import { errorMessage, formatDateTime, truncateMiddle } from '../lib/format';
 import { findAvailableUpdates } from '../lib/versions';
 import { useI18n } from '../i18n';
 import { Button } from '../components/Button';
+import { Modal } from '../components/Modal';
 import { Badge, Card, ErrorBanner, PageHeader, SkeletonLines } from '../components/ui';
 import { useToast } from '../components/Toast';
 
@@ -76,6 +78,13 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
   );
   const [updateLoading, setUpdateLoading] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpButtonRef = useRef<HTMLButtonElement>(null);
+  // Return focus to the "?" trigger when the help modal closes.
+  const closeHelp = useCallback(() => {
+    setHelpOpen(false);
+    helpButtonRef.current?.focus();
+  }, []);
 
   const refreshStatuses = useCallback(async () => {
     setStatusesLoading(true);
@@ -290,7 +299,47 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
       </div>
 
       <Card>
-        <h2 className="card-title">{t('common.updates')}</h2>
+        <div className="card-header-row updates-card-header">
+          <h2 className="card-title">{t('common.updates')}</h2>
+          <div className="card-header-actions">
+            {sourceUrl && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<RefreshCw size={15} />}
+                loading={updateLoading}
+                onClick={() => void runUpdateCheck()}
+              >
+                {t('dashboard.checkUpdates')}
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<ExternalLink size={15} />}
+              disabled={!hasAvailableUpdate}
+              title={hasAvailableUpdate ? undefined : t('dashboard.noUpdateHint')}
+              onClick={() => void openPerks()}
+            >
+              {t('common.openPerks')}
+            </Button>
+            <button
+              type="button"
+              ref={helpButtonRef}
+              className="icon-btn"
+              onClick={() => setHelpOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={helpOpen}
+              aria-label={t('dashboard.helpTitle')}
+              title={t('dashboard.helpTitle')}
+            >
+              <CircleHelp size={18} />
+            </button>
+          </div>
+        </div>
+        {sourceUrl && !hasAvailableUpdate && (
+          <p className="muted update-hint">{t('dashboard.noUpdateHint')}</p>
+        )}
         {sourceUrl ? (
           <>
             <p className="muted">
@@ -299,16 +348,6 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
                 : t('dashboard.configuredManifest')}
               <span className="mono">{sourceUrl}</span>
             </p>
-            <div className="card-actions">
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={updateLoading}
-                onClick={() => void runUpdateCheck()}
-              >
-                {t('dashboard.checkUpdates')}
-              </Button>
-            </div>
             {updateError && (
               <ErrorBanner
                 title={t('dashboard.checkError')}
@@ -332,13 +371,13 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
                       const url = release.url;
                       return (
                         <li key={`${release.flavor}-${release.version}`} className="release-item">
-                          <div className="release-head">
+                          <div className="release-row">
                             <Badge variant={release.flavor === 'retail' ? 'info' : 'neutral'}>
                               {FLAVOR_LABELS[release.flavor]}
                             </Badge>
                             <span className="mono release-version">{release.version}</span>
                             {release.releasedAt && (
-                              <span className="muted">
+                              <span className="muted release-date">
                                 {t('dashboard.publishedOn', {
                                   date: formatDateTime(release.releasedAt, locale),
                                 })}
@@ -351,6 +390,22 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
                                 })}
                               </span>
                             )}
+                            {url && (
+                              <>
+                                <span className="mono muted truncate release-url-text" title={url}>
+                                  {url}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="icon-btn"
+                                  onClick={() => void copyText(url)}
+                                  aria-label={t('dashboard.copyLink')}
+                                  title={t('dashboard.copyLink')}
+                                >
+                                  <Copy size={14} />
+                                </button>
+                              </>
+                            )}
                           </div>
                           {release.notes && (
                             <details className="release-details">
@@ -361,21 +416,6 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
                               </summary>
                               <p className="release-notes">{release.notes}</p>
                             </details>
-                          )}
-                          {url && (
-                            <div className="release-url">
-                              <span className="mono truncate" title={url}>
-                                {url}
-                              </span>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                icon={<Copy size={14} />}
-                                onClick={() => void copyText(url)}
-                              >
-                                {t('dashboard.copyLink')}
-                              </Button>
-                            </div>
                           )}
                         </li>
                       );
@@ -399,63 +439,51 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
           </div>
         )}
 
-        <div
-          className={cx('assisted-download', !hasAvailableUpdate && 'assisted-download-disabled')}
-          aria-disabled={!hasAvailableUpdate}
-        >
-          <h3 className="assisted-download-title">{t('dashboard.assistedDownload')}</h3>
-          <p className="muted">
-            {hasAvailableUpdate
-              ? t('dashboard.updateAvailableFor', { flavors: availableUpdatesSummary })
-              : t('dashboard.noUpdateAvailable')}
-          </p>
+      </Card>
+
+      <Modal
+        open={helpOpen}
+        title={t('dashboard.helpTitle')}
+        onClose={closeHelp}
+        actions={
+          <Button variant="secondary" size="sm" onClick={closeHelp}>
+            {t('common.close')}
+          </Button>
+        }
+      >
+        <section className="modal-section">
+          <h3 className="modal-section-title">{t('dashboard.howItWorks')}</h3>
+          <ol className="steps-list">
+            <li>
+              {t('dashboard.step1a')}
+              <strong>atrocityUI</strong> {t('dashboard.step1b')} <strong>atrocity.gg/perks</strong>
+              {t('dashboard.step1c')}
+            </li>
+            <li>
+              {t('dashboard.step2a')} <strong>Retail</strong> {t('dashboard.step2b')}{' '}
+              <strong>Forever</strong>
+              {t('dashboard.step2c')}
+            </li>
+            <li>
+              {t('dashboard.step3a')} <span className="mono">/aui</span> {t('dashboard.step3b')}
+            </li>
+          </ol>
+        </section>
+        <section className="modal-section">
+          <h3 className="modal-section-title">{t('dashboard.assistedDownload')}</h3>
+          {hasAvailableUpdate && (
+            <p className="muted">
+              {t('dashboard.updateAvailableFor', { flavors: availableUpdatesSummary })}
+            </p>
+          )}
           <p className="muted">{t('dashboard.assistedDownloadBody')}</p>
           <p className="mono muted truncate" title={settings?.downloadsPath || undefined}>
             {settings?.downloadsPath
               ? t('dashboard.watchedFolder', { path: settings.downloadsPath })
               : t('dashboard.watchDisabled')}
           </p>
-          <div className="card-actions">
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<ExternalLink size={15} />}
-              disabled={!hasAvailableUpdate}
-              onClick={() => void openPerks()}
-            >
-              {t('common.openPerks')}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<SettingsIcon size={15} />}
-              disabled={!hasAvailableUpdate}
-              onClick={() => onNavigate('settings')}
-            >
-              {t('dashboard.configureDownloads')}
-            </Button>
-          </div>
-        </div>
-      </Card>
-
-      <Card>
-        <h2 className="card-title">{t('dashboard.howItWorks')}</h2>
-        <ol className="steps-list">
-          <li>
-            {t('dashboard.step1a')}
-            <strong>atrocityUI</strong> {t('dashboard.step1b')} <strong>atrocity.gg/perks</strong>
-            {t('dashboard.step1c')}
-          </li>
-          <li>
-            {t('dashboard.step2a')} <strong>Retail</strong> {t('dashboard.step2b')}{' '}
-            <strong>Forever</strong>
-            {t('dashboard.step2c')}
-          </li>
-          <li>
-            {t('dashboard.step3a')} <span className="mono">/aui</span> {t('dashboard.step3b')}
-          </li>
-        </ol>
-      </Card>
+        </section>
+      </Modal>
     </div>
   );
 }

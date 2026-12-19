@@ -5,7 +5,7 @@ import { DEFAULT_CHECK_INTERVAL_MINUTES, OFFICIAL_CHANGELOG_URL } from '../types
 import { isPreviewMode, pickFolder, saveSettings } from '../lib/tauri';
 import { errorMessage } from '../lib/format';
 import { isLocalHttpUrl } from '../lib/url';
-import { useI18n, type TranslateFn } from '../i18n';
+import { getLocaleOverride, useI18n, type Locale, type TranslateFn } from '../i18n';
 import { Button } from '../components/Button';
 import {
   Badge,
@@ -108,7 +108,10 @@ function toSettings(form: SettingsForm): Settings {
 
 export function SettingsView({ settings, loading, error, onSaved, onReload }: SettingsViewProps) {
   const toast = useToast();
-  const { t } = useI18n();
+  const { t, setLocale } = useI18n();
+  const [localePref, setLocalePref] = useState<Locale | 'auto'>(
+    () => getLocaleOverride() ?? 'auto',
+  );
   const [form, setForm] = useState<SettingsForm>(() => toForm(settings));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -336,6 +339,21 @@ export function SettingsView({ settings, loading, error, onSaved, onReload }: Se
 
       <Card>
         <h2 className="card-title">{t('settings.preferences')}</h2>
+        <Field label={t('settings.languageLabel')} hint={t('settings.languageHint')}>
+          <select
+            className="input"
+            value={localePref}
+            onChange={(event) => {
+              const value = event.target.value as Locale | 'auto';
+              setLocalePref(value);
+              setLocale(value);
+            }}
+          >
+            <option value="auto">{t('settings.languageAuto')}</option>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+          </select>
+        </Field>
         <Toggle
           label={t('settings.notificationsLabel')}
           description={t('settings.notificationsDesc')}

@@ -126,7 +126,7 @@ Key commands: `load_settings`, `save_settings`, `detect_installations`, `validat
 When running outside Tauri (e.g. `npm run dev` in a browser), `src/lib/tauri.ts` provides a **preview mode**: reads return fake data clearly marked as such; real actions (install, restore) fail explicitly. **Never fake a success.**
 
 ### i18n
-Two locales: `en` (default) and `fr`. Detected from OS/WebView language. Translation files: `src/i18n/en.ts`, `src/i18n/fr.ts`. Use the `t()` function from `src/i18n/index.ts`.
+Two locales: `en` (default) and `fr`. Detected from OS/WebView language, with a manual override (Auto / English / Français) in Settings → Preferences, persisted in localStorage (`aui-updater-locale`). Translation files: `src/i18n/en.ts`, `src/i18n/fr.ts`. Use the `t()` function from `src/i18n/index.ts`.
 
 ---
 

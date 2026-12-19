@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { en } from './en';
 import { fr } from './fr';
-import { detectLocale, translate } from './index';
+import {
+  applyLocalePreference,
+  detectLocale,
+  getLocaleOverride,
+  resolveLocale,
+  setLocaleOverride,
+  translate,
+} from './index';
 
 describe('dictionaries', () => {
   it('en and fr expose exactly the same keys', () => {
@@ -76,5 +83,77 @@ describe('detectLocale', () => {
   it('returns en when navigator is unavailable', () => {
     vi.stubGlobal('navigator', undefined);
     expect(detectLocale()).toBe('en');
+  });
+});
+
+describe('locale override', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubStorage() {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+    });
+    return store;
+  }
+
+  it('returns null when storage is unavailable', () => {
+    expect(getLocaleOverride()).toBeNull();
+  });
+
+  it('persists an override and resolves it ahead of detection', () => {
+    stubStorage();
+    vi.stubGlobal('navigator', { language: 'fr-FR', languages: ['fr-FR'] });
+    expect(resolveLocale()).toBe('fr');
+
+    setLocaleOverride('en');
+    expect(getLocaleOverride()).toBe('en');
+    expect(resolveLocale()).toBe('en');
+
+    setLocaleOverride(null);
+    expect(getLocaleOverride()).toBeNull();
+    expect(resolveLocale()).toBe('fr');
+  });
+
+  it('ignores invalid stored values', () => {
+    const store = stubStorage();
+    store.set('aui-updater-locale', 'de');
+    expect(getLocaleOverride()).toBeNull();
+  });
+
+  it('survives a throwing storage (catch path)', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('denied');
+      },
+      removeItem: () => {
+        throw new Error('denied');
+      },
+    });
+    expect(getLocaleOverride()).toBeNull();
+    expect(() => setLocaleOverride('en')).not.toThrow();
+    expect(() => setLocaleOverride(null)).not.toThrow();
+  });
+
+  it('applies a forced locale and persists it', () => {
+    stubStorage();
+    vi.stubGlobal('navigator', { language: 'fr-FR', languages: ['fr-FR'] });
+    expect(applyLocalePreference('en')).toBe('en');
+    expect(getLocaleOverride()).toBe('en');
+  });
+
+  it("applies 'auto' by clearing the override and re-detecting", () => {
+    stubStorage();
+    vi.stubGlobal('navigator', { language: 'fr-FR', languages: ['fr-FR'] });
+    setLocaleOverride('en');
+    expect(applyLocalePreference('auto')).toBe('fr');
+    expect(getLocaleOverride()).toBeNull();
   });
 });
