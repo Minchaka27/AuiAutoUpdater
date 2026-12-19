@@ -48,3 +48,5 @@ jobs:
         uses: rustsec/audit-check@v1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          # The Cargo.toml lives in src-tauri/, not at the repository root.
+          path: src-tauri
