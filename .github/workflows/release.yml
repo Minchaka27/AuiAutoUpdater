@@ -1,19 +1,30 @@
 name: Release
 
-# Builds, signs and publishes an AuiUpdater release when a version tag
-# (v*) is pushed. The build produces the NSIS installer, the updater
-# artifacts and their minisign signatures, plus the latest.json manifest
-# that the in-app updater reads to self-update.
+# Builds, signs and stages an AuiUpdater release when a version tag (v*) is
+# pushed.
 #
-# A draft release is created at the very start so maintainers can see the
-# release while the build runs (drafts are invisible to users). It is
-# published automatically once the build, signature and upload complete.
-# If the build fails, the draft stays unpublished and is marked as failed.
+# Safety gates, in order:
+#   1. The `verify` job runs the full test suite (frontend + Rust + lint +
+#      version consistency + tag match) on the tagged commit. A tag placed on
+#      a broken commit can never reach the build, so a broken version cannot
+#      be distributed to all users through latest.json.
+#   2. The release is created as a DRAFT and stays unpublished. A maintainer
+#      publishes it manually after checking the assets. Drafts are invisible
+#      to users and to the updater, whose endpoint reads the latest
+#      *published* release.
+#
+# Withdrawing a bad version: delete the published release (or remove its
+# assets). The updater endpoint `releases/latest/download/latest.json` then
+# points at the previous published release again. See docs/RELEASING.md.
 #
 # Required repository secret:
 #   TAURI_SIGNING_PRIVATE_KEY  content of the minisign private key file
 # Optional repository secret (only if the key is password-protected):
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+#
+# Authenticode signing of the exe/installer is NOT configured yet (see
+# docs/TESTING.md): SmartScreen shows "unknown publisher" until a code
+# signing certificate is added to this workflow.
 #
 # See docs/RELEASING.md for the full release procedure.
 
@@ -26,7 +37,45 @@ permissions:
   contents: write
 
 jobs:
+  verify:
+    name: Verify the tagged commit (tests, lint, versions)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+
+      - run: npm ci
+
+      - name: Check version consistency and that the tag matches the version
+        run: npm run check:versions -- "${{ github.ref_name }}"
+
+      - run: npm run lint
+
+      - run: npm run format:check
+
+      - run: npm test
+
+      - run: npm run build
+
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
   release:
+    needs: verify
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -59,7 +108,7 @@ jobs:
           else
             gh release create "$TAG" --draft \
               --title "AuiUpdater $TAG (build in progress)" \
-              --notes "Build, signature and upload in progress. This draft is published automatically when the workflow completes."
+              --notes "Build, signature and upload in progress. This draft is published MANUALLY by a maintainer once the assets are verified."
           fi
 
       - name: Build, sign and upload the release assets
@@ -78,15 +127,24 @@ jobs:
           prerelease: false
           includeUpdaterJson: true
 
-      - name: Publish the release
+      # Deliberately NO automatic publish step: the draft stays unpublished
+      # until a maintainer verifies the assets and runs
+      # `gh release edit <tag> --draft=false` (see docs/RELEASING.md).
+      - name: Summarize the manual publication step
         if: success()
         shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release edit "${{ github.ref_name }}" --draft=false \
-            --title "AuiUpdater ${{ github.ref_name }}" \
-            --notes "Signed AuiUpdater release. The application updates itself from this release through its built-in updater (Dashboard > Application update)."
+          {
+            echo "## Release ${{ github.ref_name }} built and staged as a draft"
+            echo ""
+            echo "The release is intentionally **not** published automatically."
+            echo "Verify the assets (installer, .sig signatures, latest.json), then publish manually:"
+            echo ""
+            echo '```bash'
+            echo 'gh release edit "${{ github.ref_name }}" --draft=false \\'
+            echo '  --title "AuiUpdater ${{ github.ref_name }}"'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Mark the draft as failed
         if: failure()

@@ -14,8 +14,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Check version consistency across package.json / Cargo.toml / tauri.conf.json
+        run: npm run check:versions
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm test
       - run: npm run build
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=high
 
   rust:
     runs-on: windows-latest
@@ -31,3 +37,7 @@ jobs:
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
       - run: cargo test --manifest-path src-tauri/Cargo.toml
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - name: Audit Rust dependencies (RustSec advisory database)
+        uses: rustsec/audit-check@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
