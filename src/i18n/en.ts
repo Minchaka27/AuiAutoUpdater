@@ -39,14 +39,13 @@ export const en: Record<string, string> = {
   'app.useDownloadError': 'Could not use this download: {error}',
   'app.closeDialogTitle': 'Close AuiUpdater',
   'app.closeDialogBody':
-    'Minimize the window to keep AuiUpdater running in the taskbar, or quit the application completely.',
-  'app.closeDialogMinimize': 'Minimize',
+    'Hide the window to the notification area to keep AuiUpdater running in the background, or quit the application completely.',
+  'app.closeDialogMinimize': 'Minimize to tray',
   'app.closeDialogQuit': 'Quit completely',
 
   // Sidebar.
   'sidebar.tagline': 'WoW addons, made simple.',
   'sidebar.navLabel': 'Main navigation',
-  'sidebar.footer': 'Tauri interface — React + Vite',
   'sidebar.dashboard': 'Dashboard',
   'sidebar.retail': 'Retail',
   'sidebar.forever': 'Forever',
@@ -108,6 +107,9 @@ export const en: Record<string, string> = {
   'dashboard.watchedFolder': 'Watched folder: {path}',
   'dashboard.watchDisabled': 'Downloads monitoring is disabled or the folder is not configured.',
   'dashboard.configureDownloads': 'Configure Downloads',
+  'dashboard.updateAvailableFor': 'Update available: {flavors}.',
+  'dashboard.noUpdateAvailable':
+    'Nothing to update right now: the assisted download stays grayed out until a newer version is detected. Run a check to refresh.',
   'dashboard.howItWorks': 'How it works',
   'dashboard.step1a': 'Download the ',
   'dashboard.step1b': 'ZIP archive from your account on',
@@ -123,18 +125,13 @@ export const en: Record<string, string> = {
   'dashboard.copiedToast': 'Copied to clipboard.',
   'dashboard.copyFailedToast': 'Copy is not possible in this environment.',
 
-  // Application self-update (components/AppUpdateCard.tsx).
-  'appUpdate.title': 'Application update',
-  'appUpdate.subtitle':
-    'AuiUpdater updates itself from the official GitHub releases. Every update is signature-verified before installation.',
-  'appUpdate.installedVersion': 'Installed version: {version}',
+  // Application self-update (components/AppUpdateFooter.tsx).
+  'appUpdate.versionLabel': 'Version {version}',
   'appUpdate.check': 'Check for application update',
-  'appUpdate.checkError': 'Update check failed',
   'appUpdate.upToDate': 'AuiUpdater is up to date.',
   'appUpdate.available': 'Version {version} is available.',
   'appUpdate.publishedOn': 'Published on {date}',
   'appUpdate.notes': 'Release notes',
-  'appUpdate.install': 'Download and install',
   'appUpdate.confirmTitle': 'Install AuiUpdater {version}?',
   'appUpdate.confirmBody':
     'The update will be downloaded from the official GitHub release and its signature will be verified before anything is replaced. AuiUpdater will close and restart automatically; your settings and backups are kept.',

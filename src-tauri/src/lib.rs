@@ -19,6 +19,7 @@ pub struct AppState {
     settings: Mutex<Settings>,
     logs: Mutex<Vec<LogEntry>>,
     download_tracker: Mutex<downloads::DownloadTracker>,
+    update_cache: Mutex<Option<CachedUpdateCheck>>,
     operation: Mutex<()>,
 }
 
@@ -49,11 +50,19 @@ impl AppState {
             settings.downloads_path = default_downloads_path();
         }
 
+        // The last successful version check is reloaded from disk so the
+        // dashboard can show it right after a restart, without downloading
+        // the source again.
+        let update_cache = fs::read(config_dir.join("update-check.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<CachedUpdateCheck>(&bytes).ok());
+
         Ok(Self {
             config_dir,
             settings: Mutex::new(settings),
             logs: Mutex::new(Vec::new()),
             download_tracker: Mutex::new(downloads::DownloadTracker::default()),
+            update_cache: Mutex::new(update_cache),
             operation: Mutex::new(()),
         })
     }
@@ -116,6 +125,47 @@ impl AppState {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .dismiss(path);
+    }
+
+    /// Returns the cached result of the last successful version check, but
+    /// only when it was made against the given source: a cached result from
+    /// another manifest URL must never be displayed for the current one.
+    fn cached_update_check(&self, source_url: &str) -> Option<UpdateCheckResult> {
+        self.update_cache
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .filter(|cached| cached.source_url == source_url)
+            .map(|cached| cached.result.clone())
+    }
+
+    /// Keeps the last successful version check in memory and on disk so the
+    /// interface can display it without downloading the source again.
+    fn store_update_check(&self, source_url: &str, result: &UpdateCheckResult) {
+        let cached = CachedUpdateCheck {
+            source_url: source_url.to_string(),
+            result: result.clone(),
+        };
+        *self
+            .update_cache
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(cached.clone());
+        match serde_json::to_vec_pretty(&cached) {
+            Ok(bytes) => {
+                if let Err(error) = fs::write(self.config_dir.join("update-check.json"), bytes) {
+                    self.log(
+                        "warning",
+                        format!("Unable to persist the version check cache: {error}"),
+                    );
+                }
+            }
+            Err(error) => {
+                self.log(
+                    "warning",
+                    format!("Unable to serialize the version check cache: {error}"),
+                );
+            }
+        }
     }
 }
 
@@ -454,7 +504,8 @@ async fn check_for_updates(
     let settings = state.settings();
     // Current versions are read from the WoW folders themselves.
     let versions = run_blocking(move || Ok(installed_versions(&settings))).await?;
-    let result = updates::check_for_updates(&manifest_url)
+    let source_url = manifest_url.trim().to_string();
+    let result = updates::check_for_updates(&source_url)
         .await
         .map_err(|error| error.to_string())?;
     let new_releases = result
@@ -483,7 +534,31 @@ async fn check_for_updates(
         );
     }
     state.log("info", format!("Version check: {}", result.message));
+    // Keep the result so the dashboard can display it later without
+    // downloading the source again.
+    state.store_update_check(&source_url, &result);
     Ok(result)
+}
+
+/// Returns the result of the last successful version check when it matches
+/// the currently configured source, so the dashboard can display it without
+/// downloading the changelog again. Returns null when no check has succeeded
+/// yet for this source.
+#[tauri::command]
+async fn last_update_check(
+    state: State<'_, Arc<AppState>>,
+) -> Result<Option<UpdateCheckResult>, String> {
+    let state = state.inner().clone();
+    run_blocking(move || {
+        let settings = state.settings();
+        let source = settings
+            .manifest_url
+            .as_deref()
+            .map(str::trim)
+            .unwrap_or_default();
+        Ok(state.cached_update_check(source))
+    })
+    .await
 }
 
 #[cfg(desktop)]
@@ -726,7 +801,10 @@ fn start_update_scheduler(app: AppHandle) {
                 Ok(result) => {
                     let release_count = result.releases.len();
                     let state = app.state::<Arc<AppState>>();
-                    for release in result.releases {
+                    // Feed the cache so the dashboard shows these releases
+                    // without requiring a manual check.
+                    state.store_update_check(&url, &result);
+                    for release in &result.releases {
                         // Nothing installed for this flavor: nothing to update.
                         let installed = versions.get(&release.flavor).cloned().flatten();
                         if !updates::is_update_available(installed.as_deref(), &release.version)
@@ -744,7 +822,7 @@ fn start_update_scheduler(app: AppHandle) {
                                     release.version
                                 ),
                             );
-                            notified.insert(release.flavor, release.version);
+                            notified.insert(release.flavor, release.version.clone());
                         }
                     }
                     state.log(
@@ -764,7 +842,7 @@ fn start_update_scheduler(app: AppHandle) {
 #[cfg(desktop)]
 fn setup_tray(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     use tauri::menu::{Menu, MenuItem};
-    use tauri::tray::TrayIconBuilder;
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
     let open = MenuItem::with_id(app, "open", "Open AuiUpdater", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
@@ -776,6 +854,18 @@ fn setup_tray(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             "open" => show_main_window(app),
             "quit" => app.exit(0),
             _ => {}
+        })
+        // Left-click on the tray icon restores the window (it may have been
+        // hidden to the notification area via the close dialog).
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main_window(tray.app_handle());
+            }
         });
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
@@ -787,6 +877,7 @@ fn setup_tray(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(desktop)]
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
     }
@@ -823,6 +914,7 @@ pub fn run() {
             restore_backup,
             read_logs,
             check_for_updates,
+            last_update_check,
             is_wow_running
         ])
         .run(tauri::generate_context!())
@@ -872,6 +964,39 @@ mod tests {
         // The refusal does not poison the lock: the next attempt succeeds.
         drop(running);
         assert!(state.begin_operation().is_ok());
+    }
+
+    #[test]
+    fn update_check_cache_only_matches_its_own_source() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = AppState::new(temp.path().to_path_buf()).unwrap();
+        assert!(state.cached_update_check("https://example.org/a").is_none());
+
+        let result = UpdateCheckResult {
+            checked_at: "2026-01-01T00:00:00Z".into(),
+            releases: vec![],
+            message: "1 version(s) found in the test source.".into(),
+        };
+        state.store_update_check("https://example.org/a", &result);
+
+        assert_eq!(
+            state
+                .cached_update_check("https://example.org/a")
+                .map(|cached| cached.message),
+            Some("1 version(s) found in the test source.".into())
+        );
+        // A result cached for another source must never be served.
+        assert!(state.cached_update_check("https://example.org/b").is_none());
+        assert!(state.cached_update_check("").is_none());
+
+        // The cache survives a restart: it is reloaded from the config folder.
+        let reloaded = AppState::new(temp.path().to_path_buf()).unwrap();
+        assert!(reloaded
+            .cached_update_check("https://example.org/a")
+            .is_some());
+        assert!(reloaded
+            .cached_update_check("https://example.org/b")
+            .is_none());
     }
 
     #[test]

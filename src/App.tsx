@@ -78,8 +78,9 @@ export default function App() {
     };
   }, []);
 
-  // Window close button (or Alt+F4): ask whether to minimize to the taskbar
-  // (process keeps running) or quit completely, instead of always exiting.
+  // Window close button (or Alt+F4): ask whether to hide the window to the
+  // notification area (the process keeps running) or quit completely,
+  // instead of always exiting.
   useEffect(() => {
     if (isPreviewMode) return;
     let cancelled = false;
@@ -99,10 +100,12 @@ export default function App() {
     };
   }, []);
 
-  const handleMinimize = useCallback(async () => {
+  // Hide the window to the notification area: the tray icon stays and
+  // downloads monitoring / update checks keep running in the background.
+  const handleMinimizeToTray = useCallback(async () => {
     setCloseDialogOpen(false);
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
-    await getCurrentWindow().minimize();
+    await getCurrentWindow().hide();
   }, []);
 
   const handleQuit = useCallback(async () => {
@@ -232,7 +235,7 @@ export default function App() {
       />
       <CloseDialog
         open={closeDialogOpen}
-        onMinimize={() => void handleMinimize()}
+        onMinimizeToTray={() => void handleMinimizeToTray()}
         onQuit={() => void handleQuit()}
         onCancel={() => setCloseDialogOpen(false)}
       />

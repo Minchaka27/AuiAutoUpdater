@@ -248,6 +248,16 @@ export function checkForUpdates(sourceUrl: string): Promise<UpdateCheckResult> {
   return call<UpdateCheckResult>('check_for_updates', { manifestUrl: sourceUrl }, null);
 }
 
+/**
+ * Returns the cached result of the last successful update check when it
+ * matches the configured source, or null when there is nothing cached yet.
+ * Lets the dashboard display previously fetched releases without
+ * downloading the source again.
+ */
+export function getLastUpdateCheck(): Promise<UpdateCheckResult | null> {
+  return call<UpdateCheckResult | null>('last_update_check', undefined, () => null);
+}
+
 export function isWowRunning(): Promise<boolean> {
   return call<boolean>('is_wow_running', undefined, () => false);
 }

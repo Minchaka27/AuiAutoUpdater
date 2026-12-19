@@ -254,6 +254,16 @@ pub struct UpdateCheckResult {
     pub message: String,
 }
 
+/// Last successful update check, kept in memory and on disk so the interface
+/// can display the previously fetched releases without downloading the
+/// version source again. Only valid for the source it was checked against.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CachedUpdateCheck {
+    pub source_url: String,
+    pub result: UpdateCheckResult,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderRecord {

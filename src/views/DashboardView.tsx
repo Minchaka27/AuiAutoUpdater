@@ -11,11 +11,11 @@ import {
 } from 'lucide-react';
 import type { Flavor, GameStatus, Settings, UpdateCheckResult, ViewId } from '../types';
 import { FLAVOR_LABELS, OFFICIAL_CHANGELOG_URL } from '../types';
-import { checkForUpdates, detectInstallations, isWowRunning, openDownloadPage } from '../lib/tauri';
-import { errorMessage, formatDateTime, truncateMiddle } from '../lib/format';
+import { checkForUpdates, detectInstallations, getLastUpdateCheck, isWowRunning, openDownloadPage } from '../lib/tauri';
+import { cx, errorMessage, formatDateTime, truncateMiddle } from '../lib/format';
+import { findAvailableUpdates } from '../lib/versions';
 import { useI18n } from '../i18n';
 import { Button } from '../components/Button';
-import { AppUpdateCard } from '../components/AppUpdateCard';
 import { Badge, Card, ErrorBanner, PageHeader, SkeletonLines } from '../components/ui';
 import { useToast } from '../components/Toast';
 
@@ -39,6 +39,14 @@ interface DashboardViewProps {
  */
 let cachedStatuses: GameStatus[] | null = null;
 
+/**
+ * Last update check result, kept across view remounts and keyed by source
+ * URL so a result fetched for one manifest is never shown for another.
+ * The backend also persists it (see `last_update_check`), which covers
+ * application restarts.
+ */
+let cachedUpdateCheck: { sourceUrl: string; result: UpdateCheckResult } | null = null;
+
 function StatusBadge({ status, loading }: { status: GameStatus | undefined; loading: boolean }) {
   const { t } = useI18n();
   if (loading && !status) return <Badge variant="neutral">{t('dashboard.statusAnalyzing')}</Badge>;
@@ -56,10 +64,12 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
   const [statusesLoading, setStatusesLoading] = useState(cachedStatuses === null);
   const [statusesError, setStatusesError] = useState<string | null>(null);
   const [wowRunning, setWowRunning] = useState<boolean | null>(null);
-  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const sourceUrl = settings?.manifestUrl?.trim() ?? '';
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(
+    cachedUpdateCheck?.sourceUrl === sourceUrl ? cachedUpdateCheck.result : null,
+  );
   const [updateLoading, setUpdateLoading] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
-  const sourceUrl = settings?.manifestUrl?.trim() ?? '';
 
   const refreshStatuses = useCallback(async () => {
     setStatusesLoading(true);
@@ -88,19 +98,72 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
     void refreshWow();
   }, [refreshStatuses, refreshWow, settings]);
 
+  /**
+   * Loads the cached result of the last successful check so the releases
+   * stay displayed without requiring a manual click (and without
+   * downloading the source again). The backend only returns a cache that
+   * matches the currently configured source URL.
+   */
+  useEffect(() => {
+    if (!sourceUrl) {
+      cachedUpdateCheck = null;
+      setUpdateResult(null);
+      return;
+    }
+    let cancelled = false;
+    getLastUpdateCheck()
+      .then((result) => {
+        if (cancelled) return;
+        if (result) {
+          cachedUpdateCheck = { sourceUrl, result };
+          setUpdateResult(result);
+          setUpdateError(null);
+        } else if (cachedUpdateCheck && cachedUpdateCheck.sourceUrl !== sourceUrl) {
+          // The source changed: a result cached for the old one must go.
+          cachedUpdateCheck = null;
+          setUpdateResult(null);
+        }
+      })
+      .catch(() => {
+        // No cached result readable: the manual check button remains.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sourceUrl]);
+
   const byFlavor = useMemo(() => {
     const map = new Map<Flavor, GameStatus>();
     for (const status of statuses ?? []) map.set(status.flavor, status);
     return map;
   }, [statuses]);
 
+  /**
+   * Releases strictly newer than the installed version of their flavor
+   * (mirrors the backend notification logic). Drives the assisted download
+   * block merged into the Updates card: active when an update exists,
+   * grayed out otherwise.
+   */
+  const availableUpdates = useMemo(
+    () =>
+      findAvailableUpdates(updateResult?.releases ?? [], (flavor) => byFlavor.get(flavor)?.installedVersion),
+    [updateResult, byFlavor],
+  );
+  const hasAvailableUpdate = availableUpdates.size > 0;
+  const availableUpdatesSummary = Array.from(availableUpdates.entries())
+    .map(([flavor, release]) => `${FLAVOR_LABELS[flavor]} ${release.version}`)
+    .join(' · ');
+
   const runUpdateCheck = async () => {
     if (!sourceUrl) return;
     setUpdateLoading(true);
     setUpdateError(null);
     try {
-      setUpdateResult(await checkForUpdates(sourceUrl));
+      const result = await checkForUpdates(sourceUrl);
+      cachedUpdateCheck = { sourceUrl, result };
+      setUpdateResult(result);
     } catch (err) {
+      cachedUpdateCheck = null;
       setUpdateResult(null);
       setUpdateError(errorMessage(err));
     } finally {
@@ -302,25 +365,43 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
             </Button>
           </div>
         )}
-      </Card>
 
-      <AppUpdateCard />
-
-      <Card>
-        <h2 className="card-title">{t('dashboard.assistedDownload')}</h2>
-        <p className="muted">{t('dashboard.assistedDownloadBody')}</p>
-        <p className="mono muted truncate" title={settings?.downloadsPath || undefined}>
-          {settings?.downloadsPath
-            ? t('dashboard.watchedFolder', { path: settings.downloadsPath })
-            : t('dashboard.watchDisabled')}
-        </p>
-        <div className="card-actions">
-          <Button variant="primary" size="sm" icon={<ExternalLink size={15} />} onClick={() => void openPerks()}>
-            {t('common.openPerks')}
-          </Button>
-          <Button variant="ghost" size="sm" icon={<SettingsIcon size={15} />} onClick={() => onNavigate('settings')}>
-            {t('dashboard.configureDownloads')}
-          </Button>
+        <div
+          className={cx('assisted-download', !hasAvailableUpdate && 'assisted-download-disabled')}
+          aria-disabled={!hasAvailableUpdate}
+        >
+          <h3 className="assisted-download-title">{t('dashboard.assistedDownload')}</h3>
+          <p className="muted">
+            {hasAvailableUpdate
+              ? t('dashboard.updateAvailableFor', { flavors: availableUpdatesSummary })
+              : t('dashboard.noUpdateAvailable')}
+          </p>
+          <p className="muted">{t('dashboard.assistedDownloadBody')}</p>
+          <p className="mono muted truncate" title={settings?.downloadsPath || undefined}>
+            {settings?.downloadsPath
+              ? t('dashboard.watchedFolder', { path: settings.downloadsPath })
+              : t('dashboard.watchDisabled')}
+          </p>
+          <div className="card-actions">
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<ExternalLink size={15} />}
+              disabled={!hasAvailableUpdate}
+              onClick={() => void openPerks()}
+            >
+              {t('common.openPerks')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<SettingsIcon size={15} />}
+              disabled={!hasAvailableUpdate}
+              onClick={() => onNavigate('settings')}
+            >
+              {t('dashboard.configureDownloads')}
+            </Button>
+          </div>
         </div>
       </Card>
 

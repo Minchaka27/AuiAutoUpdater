@@ -39,14 +39,13 @@ export const fr: Record<string, string> = {
   'app.useDownloadError': 'Impossible d’utiliser ce téléchargement : {error}',
   'app.closeDialogTitle': 'Fermer AuiUpdater',
   'app.closeDialogBody':
-    'Réduisez la fenêtre pour garder AuiUpdater actif dans la barre des tâches, ou quittez complètement l’application.',
-  'app.closeDialogMinimize': 'Réduire',
+    'Réduisez la fenêtre dans la zone de notification pour garder AuiUpdater actif en arrière-plan, ou quittez complètement l’application.',
+  'app.closeDialogMinimize': 'Réduire dans la zone de notification',
   'app.closeDialogQuit': 'Tout fermer',
 
   // Barre latérale.
   'sidebar.tagline': 'Addons WoW, simplement.',
   'sidebar.navLabel': 'Navigation principale',
-  'sidebar.footer': 'Interface Tauri — React + Vite',
   'sidebar.dashboard': 'Dashboard',
   'sidebar.retail': 'Retail',
   'sidebar.forever': 'Forever',
@@ -108,6 +107,9 @@ export const fr: Record<string, string> = {
   'dashboard.watchedFolder': 'Dossier surveillé : {path}',
   'dashboard.watchDisabled': 'Surveillance Downloads désactivée ou dossier non configuré.',
   'dashboard.configureDownloads': 'Configurer Downloads',
+  'dashboard.updateAvailableFor': 'Mise à jour disponible : {flavors}.',
+  'dashboard.noUpdateAvailable':
+    'Rien à mettre à jour pour le moment : le téléchargement assisté reste grisé jusqu’à ce qu’une version plus récente soit détectée. Lancez une vérification pour actualiser.',
   'dashboard.howItWorks': 'Comment ça marche',
   'dashboard.step1a': 'Téléchargez l’archive ZIP d’',
   'dashboard.step1b': 'depuis votre compte sur',
@@ -123,18 +125,13 @@ export const fr: Record<string, string> = {
   'dashboard.copiedToast': 'Copié dans le presse-papiers.',
   'dashboard.copyFailedToast': 'Copie impossible dans cet environnement.',
 
-  // Mise à jour de l’application (components/AppUpdateCard.tsx).
-  'appUpdate.title': 'Mise à jour de l’application',
-  'appUpdate.subtitle':
-    'AuiUpdater se met à jour depuis les releases GitHub officielles. Chaque mise à jour est vérifiée par signature avant installation.',
-  'appUpdate.installedVersion': 'Version installée : {version}',
+  // Mise à jour de l’application (components/AppUpdateFooter.tsx).
+  'appUpdate.versionLabel': 'Version {version}',
   'appUpdate.check': 'Rechercher une mise à jour de l’application',
-  'appUpdate.checkError': 'Échec de la recherche de mise à jour',
   'appUpdate.upToDate': 'AuiUpdater est à jour.',
   'appUpdate.available': 'La version {version} est disponible.',
   'appUpdate.publishedOn': 'Publiée le {date}',
   'appUpdate.notes': 'Notes de version',
-  'appUpdate.install': 'Télécharger et installer',
   'appUpdate.confirmTitle': 'Installer AuiUpdater {version} ?',
   'appUpdate.confirmBody':
     'La mise à jour sera téléchargée depuis la release GitHub officielle et sa signature sera vérifiée avant tout remplacement. AuiUpdater se fermera et redémarrera automatiquement ; vos paramètres et sauvegardes sont conservés.',

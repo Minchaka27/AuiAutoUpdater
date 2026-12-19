@@ -9,9 +9,9 @@ import {
   Settings as SettingsIcon,
 } from 'lucide-react';
 import type { ViewId } from '../types';
-import { version as appVersion } from '../../package.json';
 import { cx } from '../lib/format';
 import { useI18n } from '../i18n';
+import { AppUpdateFooter } from './AppUpdateFooter';
 
 type IconComponent = ComponentType<{ size?: number | string; className?: string }>;
 
@@ -58,8 +58,7 @@ export function Sidebar({ current, onNavigate }: { current: ViewId; onNavigate: 
         })}
       </nav>
       <div className="sidebar-footer">
-        <span className="mono">v{appVersion}</span>
-        <span>{t('sidebar.footer')}</span>
+        <AppUpdateFooter />
       </div>
     </aside>
   );

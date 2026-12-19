@@ -4,7 +4,7 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
-    "core:window:allow-minimize",
+    "core:window:allow-hide",
     "core:window:allow-close",
     "dialog:default",
     "notification:default",

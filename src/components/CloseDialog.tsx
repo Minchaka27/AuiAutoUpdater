@@ -5,18 +5,19 @@ import { Button } from './Button';
 
 interface CloseDialogProps {
   open: boolean;
-  onMinimize: () => void;
+  onMinimizeToTray: () => void;
   onQuit: () => void;
   onCancel: () => void;
 }
 
 /**
  * Shown when the window close button (or Alt+F4) is pressed: lets the user
- * minimize the window to the taskbar (the process keeps running, downloads
- * monitoring and update checks continue) or quit the application completely.
- * Dismissing the dialog (X, Escape, overlay click) keeps the window open.
+ * hide the window to the notification area (the process keeps running,
+ * downloads monitoring and update checks continue) or quit the application
+ * completely. Dismissing the dialog (X, Escape, overlay click) keeps the
+ * window open.
  */
-export function CloseDialog({ open, onMinimize, onQuit, onCancel }: CloseDialogProps) {
+export function CloseDialog({ open, onMinimizeToTray, onQuit, onCancel }: CloseDialogProps) {
   const { t } = useI18n();
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -65,7 +66,7 @@ export function CloseDialog({ open, onMinimize, onQuit, onCancel }: CloseDialogP
           <Button variant="danger" onClick={onQuit}>
             {t('app.closeDialogQuit')}
           </Button>
-          <Button variant="primary" icon={<Minus size={16} />} onClick={onMinimize}>
+          <Button variant="primary" icon={<Minus size={16} />} onClick={onMinimizeToTray}>
             {t('app.closeDialogMinimize')}
           </Button>
         </div>
