@@ -47,7 +47,7 @@ Known limits to be aware of:
 - **Backend messages are in English only**, whatever the interface language (project rule: all public-facing text is English).
 - **Crash recovery is detection-only.** After a brutal crash or power loss during an installation or restore, AuiUpdater detects the leftover `.aui-updater-*` folders at startup, logs them and shows a warning with guidance. It never deletes or rolls back anything automatically: check the **Backups** view and your game folders first.
 - **Logs are persisted** in `aui-updater.log` inside the config folder (the Logs view shows the exact path) and can be attached to a support request.
-- **Identifier change when upgrading from 0.4.1 or earlier**: the app identifier moved from `gg.atrocity.auiupdater` to `io.github.minchaka27.auiupdater`, and the config folder moves with it. After updating, re-enter your paths in **Settings**; previously created backups stay on disk at their old location.
+- **Identifier change when upgrading from 0.4.1 or earlier**: the app identifier moved from `gg.atrocity.auiupdater` to `io.github.minchaka27.auiupdater`, and the config folder moves with it. Settings are migrated automatically from the old folder on first launch (the migration is logged); previously created backups stay on disk at their old location.
 
 ## Installation for development
 

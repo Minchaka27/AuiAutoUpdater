@@ -14,9 +14,11 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 npm run tauri:build
 ```
 
-CI also runs `npm audit --audit-level=high` and `cargo audit` (RustSec) on
-every push and pull request; Dependabot opens weekly dependency update
-pull requests.
+CI also runs `npm audit --omit=dev --audit-level=high` (production
+dependencies, blocking) plus a non-blocking full `npm audit` report for dev
+tooling, and `cargo audit` (RustSec, blocking) on every push and pull
+request; the Release workflow's `verify` job runs the same production audits
+before any build. Dependabot opens weekly dependency update pull requests.
 
 The Rust tests use only temporary folders and synthetic ZIPs. They notably cover:
 

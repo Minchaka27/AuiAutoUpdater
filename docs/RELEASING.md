@@ -106,9 +106,9 @@ published: the updater endpoint reads the latest *published* release.
 - **Identifier change.** Versions up to 0.4.1 used the identifier
   `gg.atrocity.auiupdater`; newer versions use
   `io.github.minchaka27.auiupdater` (the project is not affiliated with
-  Atrocity). The config folder moves with the identifier: users updating
-  across this change must re-enter their paths in Settings. Previously
-  created backups stay on disk at their old location.
+  Atrocity). The config folder moves with the identifier, but settings are
+  migrated automatically from the old folder on first launch (logged).
+  Previously created backups stay on disk at their old location.
 - Versions published **before** the updater was integrated (0.2.1 and
   earlier) cannot self-update: the first updater-capable release must be
   installed manually once by every user.

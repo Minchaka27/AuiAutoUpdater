@@ -27,14 +27,23 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The Release workflow now runs the full verification suite on the tagged
   commit before building, and leaves the release as a **draft published
   manually** by a maintainer (no more automatic publication to all users).
+- Single-instance guard (tauri-plugin-single-instance): a second launch
+  focuses the existing window instead of running two instances that could
+  interleave folder renames on the same game folders.
+- Settings migration from the previous application identifier folder
+  (`gg.atrocity.auiupdater`): updating across the identifier change keeps
+  existing paths and preferences instead of silently resetting them, and
+  the migration is logged. Existing settings are never overwritten.
+- Accessibility linting (eslint-plugin-jsx-a11y) alongside the focus trap
+  work.
 
 ### Changed
 
 - The application identifier changes from `gg.atrocity.auiupdater` to
   `io.github.minchaka27.auiupdater` (the project is not affiliated with
-  Atrocity). **Breaking**: the config folder moves, so existing users must
-  re-enter their paths in Settings; previously created backups remain on
-  disk at their old location.
+  Atrocity). The config folder moves with it, but settings are **migrated
+  automatically** from the old folder on first launch (logged); previously
+  created backups remain on disk at their old location.
 - The production CSP no longer allows `localhost:1420`; the dev server
   origins moved to `devCsp` (used only by `tauri dev`).
 - Settings and update-cache files are written atomically (temporary file +
@@ -45,7 +54,18 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A manual "Check for updates" click no longer triggers a Windows
   notification; only the background scheduler notifies.
 - WoW installation detection also scans the root of every existing drive
-  (D:, E:, …), not only the C: drive.
+  (D:, E:, …), not only the C: drive. Only fixed drives are probed
+  (GetDriveTypeW), so disconnected network mappings cannot stall the scan
+  on an SMB timeout.
+- Log file trimming is serialized with appends (same mutex), so a trim can
+  no longer race an append and lose entries; stale `.tmp*` files from an
+  interrupted atomic write are cleaned at startup.
+- The interrupted-operations banner uses a warning style instead of the
+  error style.
+- The Release `verify` job also runs the production dependency audits
+  (`npm audit --omit=dev`, `cargo audit`), so a vulnerable dependency
+  blocks a release exactly like it blocks CI. cargo-audit is installed
+  from a prebuilt binary instead of compiled on every run.
 - The NSIS installer hook reads `WebView2Loader.dll` from a profile-independent
   path (`target\WebView2Loader.dll`), fixing local debug builds.
 - The Cargo package description is now in English (project language rule).

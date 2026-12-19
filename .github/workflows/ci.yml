@@ -28,7 +28,7 @@ jobs:
           echo "::warning::Dev dependency advisories are reported here but do not fail the build."
           echo "They affect build/test tooling only (vite, vitest), never the shipped application."
           echo "Tracked in the dependency-migration issue; Dependabot also alerts on them."
-          npm audit || true
+          npm audit
 
   rust:
     runs-on: windows-latest
@@ -44,12 +44,12 @@ jobs:
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
       - run: cargo test --manifest-path src-tauri/Cargo.toml
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - name: Install cargo-audit (prebuilt binary)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
       - name: Audit Rust dependencies (RustSec advisory database)
-        # rustsec/audit-check@v1 only looks for Cargo.toml at the repository
-        # root and accepts no `path` input, while this project keeps it in
-        # src-tauri/: run cargo-audit directly from the right directory.
-        # Exits non-zero on vulnerabilities (same gate as the action).
+        # Run from src-tauri/, where Cargo.toml lives. Exits non-zero on
+        # vulnerabilities.
         working-directory: src-tauri
-        run: |
-          cargo install cargo-audit --locked
-          cargo audit
+        run: cargo audit
