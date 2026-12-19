@@ -99,9 +99,7 @@ fn update_result(releases: Vec<ReleaseInfo>, source: &str) -> UpdateCheckResult 
         message: if version_count == 0 {
             format!("No version found in {source}.")
         } else {
-            format!(
-                "{version_count} version(s) found in {source}. No file was downloaded."
-            )
+            format!("{version_count} version(s) found in {source}. No file was downloaded.")
         },
     }
 }
@@ -401,9 +399,8 @@ fn parse_manifest_url(value: &str) -> CoreResult<Url> {
             "No version source is configured. Choose the official changelog or add a URL in Settings.",
         );
     }
-    let url = Url::parse(value).map_err(|_| {
-        CoreError::InvalidInput("The version source URL is invalid.".into())
-    })?;
+    let url = Url::parse(value)
+        .map_err(|_| CoreError::InvalidInput("The version source URL is invalid.".into()))?;
     if url.scheme() != "https" && !is_local_http_url(&url) {
         return invalid("The version source must use HTTPS.");
     }

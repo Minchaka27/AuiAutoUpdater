@@ -221,9 +221,7 @@ pub fn restore_backup(
     }
     let original_game = canonicalize_with_missing(Path::new(&metadata.game_dir))?;
     if original_game != game {
-        return invalid(
-            "This backup belongs to another WoW folder. Select the original folder.",
-        );
+        return invalid("This backup belongs to another WoW folder. Select the original folder.");
     }
 
     // A restore is itself reversible: we back up the current state first.
@@ -236,9 +234,7 @@ pub fn restore_backup(
         let files = backup_path.join("files");
         for folder in folders {
             let record = metadata.folders.get(folder).ok_or_else(|| {
-                CoreError::InvalidInput(format!(
-                    "The backup does not contain the {folder} folder."
-                ))
+                CoreError::InvalidInput(format!("The backup does not contain the {folder} folder."))
             })?;
             if record.present {
                 let source = files.join(folder);
@@ -457,19 +453,13 @@ fn rollback_folders(game: &Path, transaction: &Path, folders: &[&str]) -> CoreRe
         let old_exists = old.exists();
         if target.exists() {
             if let Err(error) = remove_path(&target) {
-                errors.push(format!(
-                    "could not remove {}: {error}",
-                    target.display()
-                ));
+                errors.push(format!("could not remove {}: {error}", target.display()));
                 continue;
             }
         }
         if old_exists {
             if let Err(error) = fs::rename(&old, &target) {
-                errors.push(format!(
-                    "could not restore {}: {error}",
-                    old.display()
-                ));
+                errors.push(format!("could not restore {}: {error}", old.display()));
             }
         }
     }

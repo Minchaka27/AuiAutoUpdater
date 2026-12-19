@@ -171,10 +171,7 @@ fn copy_path(source: &Path, destination: &Path) -> CoreResult<(usize, u64)> {
         fs::copy(source, destination)?;
         Ok((1, metadata.len()))
     } else {
-        invalid(format!(
-            "Unsupported file type: {}",
-            source.display()
-        ))
+        invalid(format!("Unsupported file type: {}", source.display()))
     }
 }
 

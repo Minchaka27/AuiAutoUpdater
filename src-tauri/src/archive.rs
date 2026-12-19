@@ -104,9 +104,9 @@ pub(crate) fn analyze_archive(archive: &mut ZipArchive<File>) -> CoreResult<Arch
                     "The file {raw_name} exceeds the maximum allowed size."
                 ));
             }
-            total_size = total_size.checked_add(size).ok_or_else(|| {
-                CoreError::InvalidInput("The archive size is invalid.".into())
-            })?;
+            total_size = total_size
+                .checked_add(size)
+                .ok_or_else(|| CoreError::InvalidInput("The archive size is invalid.".into()))?;
             if total_size > MAX_TOTAL_UNCOMPRESSED_SIZE {
                 return invalid("The decompressed archive exceeds the 4 GB safety limit.");
             }
@@ -266,9 +266,7 @@ fn normalize_zip_path(raw: &str) -> CoreResult<String> {
         || raw.starts_with('/')
         || raw.chars().any(|character| character.is_control())
     {
-        return invalid(format!(
-            "Dangerous or invalid path in the ZIP: {raw:?}"
-        ));
+        return invalid(format!("Dangerous or invalid path in the ZIP: {raw:?}"));
     }
 
     let without_trailing_slash = raw.strip_suffix('/').unwrap_or(raw);

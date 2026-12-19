@@ -231,9 +231,7 @@ fn apply_launch_on_startup(enabled: bool) -> Result<(), String> {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => {
-                return Err(format!(
-                    "Unable to disable automatic startup: {error}"
-                ));
+                return Err(format!("Unable to disable automatic startup: {error}"));
             }
         }
     }
@@ -335,10 +333,7 @@ fn install_archive(
         result.warnings.push(format!(
             "Files are installed, but the local version could not be saved: {error}"
         ));
-        state.log(
-            "warning",
-            format!("Version state not saved: {error}"),
-        );
+        state.log("warning", format!("Version state not saved: {error}"));
     }
     if let Err(error) =
         installer::prune_backups(Path::new(&backup_root), settings.retain_backups, flavor)
@@ -346,10 +341,7 @@ fn install_archive(
         result
             .warnings
             .push(format!("Backup cleanup failed: {error}"));
-        state.log(
-            "warning",
-            format!("Backup cleanup failed: {error}"),
-        );
+        state.log("warning", format!("Backup cleanup failed: {error}"));
     }
     state.log(
         "info",
@@ -404,13 +396,10 @@ fn restore_backup(
                 error.to_string()
             })?;
     if let Err(error) = state.set_version(flavor, backup_version) {
-        result.message.push_str(&format!(
-            " The local version could not be updated: {error}"
-        ));
-        state.log(
-            "warning",
-            format!("Version state not saved: {error}"),
-        );
+        result
+            .message
+            .push_str(&format!(" The local version could not be updated: {error}"));
+        state.log("warning", format!("Version state not saved: {error}"));
     }
     state.log(
         "info",
@@ -452,7 +441,9 @@ async fn check_for_updates(
         send_notification(
             &app,
             "atrocityUI update available",
-            &format!("Detected version(s): {versions}. Open AuiUpdater to view available versions."),
+            &format!(
+                "Detected version(s): {versions}. Open AuiUpdater to view available versions."
+            ),
         );
     }
     state.log("info", format!("Version check: {}", result.message));
@@ -568,10 +559,7 @@ fn start_download_watcher(app: AppHandle) {
                             tracker.dismiss(&item.path);
                             state.log(
                                 "warning",
-                                format!(
-                                    "ZIP ignored, pack structure missing: {}",
-                                    item.file_name
-                                ),
+                                format!("ZIP ignored, pack structure missing: {}", item.file_name),
                             );
                         }
                         Err(error) => {
@@ -613,10 +601,8 @@ fn start_download_watcher(app: AppHandle) {
                 Err(error) => {
                     let message = error.to_string();
                     if last_error.as_deref() != Some(message.as_str()) {
-                        app.state::<AppState>().log(
-                            "warning",
-                            format!("Downloads monitoring failed: {message}"),
-                        );
+                        app.state::<AppState>()
+                            .log("warning", format!("Downloads monitoring failed: {message}"));
                         last_error = Some(message);
                     }
                 }
@@ -710,10 +696,8 @@ fn start_update_scheduler(app: AppHandle) {
                     );
                 }
                 Err(error) => {
-                    app.state::<AppState>().log(
-                        "warning",
-                        format!("Periodic check failed: {error}"),
-                    );
+                    app.state::<AppState>()
+                        .log("warning", format!("Periodic check failed: {error}"));
                 }
             }
         }
