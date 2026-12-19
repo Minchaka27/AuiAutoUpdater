@@ -7,6 +7,22 @@ Unofficial, free and open source Windows companion for locally installing atroci
 
 AuiUpdater contains no atrocityUI pack and does not bypass the official site's subscription. To use a pack, download it from your account at [atrocity.gg/perks](https://atrocity.gg/perks). The application can open this page in your usual browser and then detect the ZIP in Downloads; the download click and the installation confirmation remain manual.
 
+## Prerequisites
+
+### End users (running the installer)
+
+- **Windows 10 or later** (64-bit).
+- **Microsoft Edge WebView2 Runtime** — required to display the application interface. It is already installed on most Windows 10/11 machines (shipped with Microsoft Edge and delivered through Windows Update). The AuiUpdater installer detects a missing runtime and tries to install it automatically (internet connection required during installation), and shows an explicit warning if the runtime is still missing once the installation finishes.
+
+If the runtime is missing, or the app fails to start with a WebView2 error, install it manually and then relaunch AuiUpdater (reinstalling the app is not needed):
+
+- Download the **Evergreen Standalone Installer** from the [official WebView2 page](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section), or
+- run `winget install Microsoft.EdgeWebView2Runtime` in a terminal.
+
+### Development (building from source)
+
+- Windows 10/11, [Node.js 22](https://nodejs.org/), stable [Rust](https://rustup.rs/) and the WebView2 Runtime (see above).
+
 ## MVP status
 
 This working version provides:
@@ -26,7 +42,7 @@ This working version provides:
 
 ## Installation for development
 
-Prerequisites: Windows 10/11, Node.js 22, stable Rust and WebView2.
+See [Prerequisites](#prerequisites): development requires Windows 10/11, Node.js 22, stable Rust and the WebView2 Runtime.
 
 ```bash
 npm install
