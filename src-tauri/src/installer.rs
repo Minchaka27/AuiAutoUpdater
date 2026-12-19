@@ -172,6 +172,69 @@ pub fn game_status(path: &str, flavor: Flavor) -> GameStatus {
     }
 }
 
+/// Copies existing user content (addons except atrocityUI, and fonts) from the
+/// game folder into the staging folder, so that extracting the new pack on top
+/// preserves the user's other addons instead of wiping them.
+fn preserve_existing_content(game: &Path, staging: &Path) -> CoreResult<()> {
+    // Preserve existing addons except atrocityUI (which the pack will replace)
+    let addons_dir = game.join("Interface").join("AddOns");
+    if addons_dir.is_dir() {
+        let staging_addons = staging.join("Interface").join("AddOns");
+        fs::create_dir_all(&staging_addons)?;
+        for entry in fs::read_dir(&addons_dir)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            let name_str = name.to_string_lossy();
+            // Skip atrocityUI — the new pack provides it
+            if name_str.eq_ignore_ascii_case("atrocityui") {
+                continue;
+            }
+            let source = entry.path();
+            let destination = staging_addons.join(&name);
+            assert_not_link(&source)?;
+            copy_recursive(&source, &destination)?;
+        }
+    }
+
+    // Preserve existing Interface files that are not in AddOns
+    let interface_dir = game.join("Interface");
+    if interface_dir.is_dir() {
+        let staging_interface = staging.join("Interface");
+        fs::create_dir_all(&staging_interface)?;
+        for entry in fs::read_dir(&interface_dir)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            let name_str = name.to_string_lossy();
+            // Skip AddOns (already handled above) and the version marker
+            if name_str.eq_ignore_ascii_case("addons")
+                || name_str.eq_ignore_ascii_case(VERSION_MARKER_FILE)
+            {
+                continue;
+            }
+            let source = entry.path();
+            let destination = staging_interface.join(&name);
+            assert_not_link(&source)?;
+            copy_recursive(&source, &destination)?;
+        }
+    }
+
+    // Preserve existing fonts
+    let fonts_dir = game.join("Fonts");
+    if fonts_dir.is_dir() {
+        let staging_fonts = staging.join("Fonts");
+        fs::create_dir_all(&staging_fonts)?;
+        for entry in fs::read_dir(&fonts_dir)? {
+            let entry = entry?;
+            let source = entry.path();
+            let destination = staging_fonts.join(entry.file_name());
+            assert_not_link(&source)?;
+            copy_recursive(&source, &destination)?;
+        }
+    }
+
+    Ok(())
+}
+
 pub fn install_archive(
     archive_path: &Path,
     flavor: Flavor,
@@ -230,6 +293,9 @@ pub fn install_archive_checked(
     let mut warnings = layout.warnings.clone();
 
     let operation = (|| -> CoreResult<()> {
+        // Preserve existing addons (except atrocityUI) and fonts before
+        // extracting the new pack, so user content is not lost.
+        preserve_existing_content(&game, &staging)?;
         extract_allowed(archive_path, &layout, &staging)?;
         // The version marker is written into the staged Interface folder so
         // it is swapped in atomically with the pack and rolled back with it.
@@ -266,7 +332,7 @@ pub fn install_archive_checked(
         backup_id,
         version,
         message: format!(
-            "The Interface and Fonts folders of {} have been replaced. Launch WoW to finish with the atrocityUI installer.",
+            "atrocityUI has been updated on {}. Your other addons and fonts were preserved. Launch WoW to finish with the atrocityUI installer.",
             flavor.display_name()
         ),
         warnings,
@@ -723,14 +789,19 @@ mod tests {
     }
 
     #[test]
-    fn install_replaces_only_interface_and_fonts_and_preserves_wtf() {
+    fn install_preserves_existing_addons_and_fonts() {
         let (_temp, game, backups) = fixture();
         let archive = game.parent().unwrap().join("pack.zip");
         pack(&archive, Some(r#"{"version":"2.0.0","flavor":"retail"}"#));
         let result = install_archive(&archive, Flavor::Retail, &game, &backups, None).unwrap();
         assert_eq!(result.version.as_deref(), Some("2.0.0"));
+        // New pack files are installed
         assert!(game.join("Interface/AddOns/New/new.lua").is_file());
-        assert!(!game.join("Interface/AddOns/Old/old.lua").exists());
+        assert!(game.join("Fonts/new.ttf").is_file());
+        // Existing addons are PRESERVED (not deleted)
+        assert!(game.join("Interface/AddOns/Old/old.lua").is_file());
+        assert!(game.join("Fonts/old.ttf").is_file());
+        // WTF is preserved
         assert_eq!(
             fs::read(game.join("WTF/Account/settings.lua")).unwrap(),
             b"settings"
@@ -745,6 +816,52 @@ mod tests {
         let status = game_status(&game.to_string_lossy(), Flavor::Retail);
         assert_eq!(status.installed_version.as_deref(), Some("2.0.0"));
         assert!(status.message.contains("pack detected"));
+    }
+
+    #[test]
+    fn install_overwrites_atrocityui_addon_but_keeps_others() {
+        let temp = tempdir().unwrap();
+        let game = temp.path().join("_retail_");
+        let backups = temp.path().join("backups");
+        // Existing atrocityUI (old version)
+        fs::create_dir_all(game.join("Interface/AddOns/atrocityUI")).unwrap();
+        fs::write(game.join("Interface/AddOns/atrocityUI/old.lua"), b"old-aui").unwrap();
+        // Another addon that must survive
+        fs::create_dir_all(game.join("Interface/AddOns/MyAddon")).unwrap();
+        fs::write(game.join("Interface/AddOns/MyAddon/my.lua"), b"my-addon").unwrap();
+        fs::create_dir_all(game.join("Fonts")).unwrap();
+        fs::write(game.join("Fonts/old.ttf"), b"old-font").unwrap();
+
+        // New pack contains atrocityUI + a font
+        let archive = temp.path().join("pack.zip");
+        let file = File::create(&archive).unwrap();
+        let mut writer = zip::ZipWriter::new(file);
+        let options = SimpleFileOptions::default();
+        writer
+            .start_file("Interface/AddOns/atrocityUI/new.lua", options)
+            .unwrap();
+        writer.write_all(b"new-aui").unwrap();
+        writer.start_file("Fonts/new.ttf", options).unwrap();
+        writer.write_all(b"new-font").unwrap();
+        writer.finish().unwrap();
+
+        install_archive(
+            &archive,
+            Flavor::Retail,
+            &game,
+            &backups,
+            Some("2.0".into()),
+        )
+        .unwrap();
+
+        // atrocityUI is updated (old file gone, new file present)
+        assert!(!game.join("Interface/AddOns/atrocityUI/old.lua").exists());
+        assert!(game.join("Interface/AddOns/atrocityUI/new.lua").is_file());
+        // Other addon is preserved
+        assert!(game.join("Interface/AddOns/MyAddon/my.lua").is_file());
+        // Old font is preserved, new font is added
+        assert!(game.join("Fonts/old.ttf").is_file());
+        assert!(game.join("Fonts/new.ttf").is_file());
     }
 
     #[test]
