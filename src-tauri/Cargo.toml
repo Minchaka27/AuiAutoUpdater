@@ -1,6 +1,6 @@
 [package]
 name = "aui-updater"
-version = "0.6.0"
+version = "1.0.0"
 edition = "2021"
 description = "Local, open-source companion for installing atrocityUI packs on World of Warcraft"
 license = "MIT"
