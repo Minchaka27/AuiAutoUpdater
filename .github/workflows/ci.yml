@@ -45,8 +45,11 @@ jobs:
       - run: cargo test --manifest-path src-tauri/Cargo.toml
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - name: Audit Rust dependencies (RustSec advisory database)
-        uses: rustsec/audit-check@v1
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          # The Cargo.toml lives in src-tauri/, not at the repository root.
-          path: src-tauri
+        # rustsec/audit-check@v1 only looks for Cargo.toml at the repository
+        # root and accepts no `path` input, while this project keeps it in
+        # src-tauri/: run cargo-audit directly from the right directory.
+        # Exits non-zero on vulnerabilities (same gate as the action).
+        working-directory: src-tauri
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
