@@ -158,7 +158,15 @@ impl DownloadTracker {
     }
 
     pub fn dismiss(&mut self, path: &str) {
-        self.pending.retain(|item| item.path != path);
+        // Pending items store the canonical path produced by `scan`, but
+        // callers may pass an equivalent non-canonical path (8.3 short names
+        // on CI runners, junctions, `\\?\` prefixes...). Match both forms so
+        // the dismissal always applies.
+        let canonical = dunce::canonicalize(path)
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_else(|_| path.to_string());
+        self.pending
+            .retain(|item| item.path != path && item.path != canonical);
     }
 
     fn enqueue(&mut self, item: DetectedDownload) {
