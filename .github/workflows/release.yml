@@ -1,0 +1,55 @@
+name: Release
+
+# Builds, signs and publishes an AuiUpdater release when a version tag
+# (v*) is pushed. The build produces the NSIS installer, the updater
+# artifacts and their minisign signatures, plus the latest.json manifest
+# that the in-app updater reads to self-update.
+#
+# Required repository secret:
+#   TAURI_SIGNING_PRIVATE_KEY  content of the minisign private key file
+# Optional repository secret (only if the key is password-protected):
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+#
+# See docs/RELEASING.md for the full release procedure.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+
+      - run: npm ci
+
+      - name: Build, sign and publish the release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'AuiUpdater ${{ github.ref_name }}'
+          releaseBody: 'Signed AuiUpdater release. The application updates itself from this release through its built-in updater (Dashboard > Application update).'
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true

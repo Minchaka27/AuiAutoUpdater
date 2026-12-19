@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"Permissions minimales pour la fenêtre principale d'AuiUpdater","local":true,"windows":["main"],"permissions":["core:default","dialog:default","notification:default"]}}
+{"default":{"identifier":"default","description":"Permissions minimales pour la fenêtre principale d'AuiUpdater","local":true,"windows":["main"],"permissions":["core:default","dialog:default","notification:default","updater:default"]}}

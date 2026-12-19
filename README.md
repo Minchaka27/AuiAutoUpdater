@@ -36,9 +36,10 @@ This working version provides:
 - replacement of `Interface` and `Fonts` with rollback on handled errors;
 - restoration of a backup, with a safety backup of the current state;
 - checking for new versions via the **official changelog by default** or a custom HTTPS manifest, with Retail/Forever-filtered notes, manual/periodic checks and native Windows notifications, without downloading any pack;
-- the launch-at-Windows-startup setting via the user session's Run key.
+- the launch-at-Windows-startup setting via the user session's Run key;
+- self-updating of the application from the signed GitHub releases (**Dashboard → Application update**): signature verification before installation, explicit confirmation, then automatic restart. See [docs/RELEASING.md](docs/RELEASING.md).
 
-**Important limits:** a manual click on **Download** is still required on atrocity.gg. AuiUpdater reads no cookie or credential, does not drive the browser and bypasses no subscription control; a 100% automatic download would require an official API/authorization. Profile finalization happens in WoW with the appropriate `/aui` commands. Recovery after a brutal crash, release signing and automatic updating of AuiUpdater remain to be implemented. See [SECURITY.md](SECURITY.md).
+**Important limits:** a manual click on **Download** is still required on atrocity.gg. AuiUpdater reads no cookie or credential, does not drive the browser and bypasses no subscription control; a 100% automatic download would require an official API/authorization. Profile finalization happens in WoW with the appropriate `/aui` commands. Recovery after a brutal crash remains to be implemented. See [SECURITY.md](SECURITY.md).
 
 ## Installation for development
 
@@ -95,4 +96,4 @@ The code is available under the MIT license; this license does not cover atrocit
 
 Recommended reading: [official guide](https://atrocity.gg/guide), [official commands](https://atrocity.gg/commands) and [official terms](https://atrocity.gg/terms).
 
-Additional documentation: [tests and validation](docs/TESTING.md), [version sources](docs/MANIFEST.md), [security](SECURITY.md) and [third-party components](THIRD_PARTY_NOTICES.md).
+Additional documentation: [tests and validation](docs/TESTING.md), [version sources](docs/MANIFEST.md), [release process](docs/RELEASING.md), [security](SECURITY.md) and [third-party components](THIRD_PARTY_NOTICES.md).

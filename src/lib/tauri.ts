@@ -15,6 +15,7 @@
  * bound to the active locale).
  */
 import type {
+  AppUpdateInfo,
   ArchiveInspection,
   BackupEntry,
   DetectedDownload,
@@ -249,6 +250,83 @@ export function checkForUpdates(sourceUrl: string): Promise<UpdateCheckResult> {
 
 export function isWowRunning(): Promise<boolean> {
   return call<boolean>('is_wow_running', undefined, () => false);
+}
+
+/* --------------------------------------------------------------------------
+ * Application self-update (tauri-plugin-updater)
+ *
+ * The updater plugin talks to its Rust side through its own IPC commands,
+ * not through the invoke wrappers above. These helpers keep the same
+ * contract as the rest of the module: dynamic imports, and a web preview
+ * mode that never fakes a successful update.
+ * ------------------------------------------------------------------------ */
+
+/** Download progress of an application update, in bytes. */
+export interface AppUpdateProgress {
+  downloadedBytes: number;
+  totalBytes: number | null;
+}
+
+/** Version of the running AuiUpdater application. */
+export async function getAppVersion(): Promise<string> {
+  if (isPreviewMode) return '0.0.0-preview';
+  const { getVersion } = await import('@tauri-apps/api/app');
+  return getVersion();
+}
+
+/**
+ * Checks the official release endpoint for an AuiUpdater update.
+ * Returns null when the running version is already the latest.
+ * Never simulates an available update in web preview mode.
+ */
+export async function checkAppUpdate(): Promise<AppUpdateInfo | null> {
+  if (isPreviewMode) return null;
+  const { check } = await import('@tauri-apps/plugin-updater');
+  const update = await check();
+  if (!update) return null;
+  try {
+    return {
+      version: update.version,
+      currentVersion: update.currentVersion,
+      notes: update.body ?? null,
+      date: update.date ?? null,
+    };
+  } finally {
+    await update.close();
+  }
+}
+
+/**
+ * Downloads and installs the available application update, verifying its
+ * signature before anything is replaced. The application restarts to apply
+ * the update, so the returned promise may never resolve on success.
+ * Returns the installed version, or null when no update is available.
+ */
+export async function downloadAndInstallAppUpdate(
+  onProgress?: (progress: AppUpdateProgress) => void,
+): Promise<string | null> {
+  if (isPreviewMode) {
+    throw new PreviewModeError(t('preview.appUpdateUnavailable'));
+  }
+  const { check } = await import('@tauri-apps/plugin-updater');
+  const update = await check();
+  if (!update) return null;
+  try {
+    let downloadedBytes = 0;
+    let totalBytes: number | null = null;
+    await update.downloadAndInstall((event) => {
+      if (event.event === 'Started') {
+        downloadedBytes = 0;
+        totalBytes = event.data.contentLength ?? null;
+      } else if (event.event === 'Progress') {
+        downloadedBytes += event.data.chunkLength;
+      }
+      onProgress?.({ downloadedBytes, totalBytes });
+    });
+    return update.version;
+  } finally {
+    await update.close();
+  }
 }
 
 /* --------------------------------------------------------------------------

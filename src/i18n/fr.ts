@@ -123,6 +123,28 @@ export const fr: Record<string, string> = {
   'dashboard.copiedToast': 'Copié dans le presse-papiers.',
   'dashboard.copyFailedToast': 'Copie impossible dans cet environnement.',
 
+  // Mise à jour de l’application (components/AppUpdateCard.tsx).
+  'appUpdate.title': 'Mise à jour de l’application',
+  'appUpdate.subtitle':
+    'AuiUpdater se met à jour depuis les releases GitHub officielles. Chaque mise à jour est vérifiée par signature avant installation.',
+  'appUpdate.installedVersion': 'Version installée : {version}',
+  'appUpdate.check': 'Rechercher une mise à jour de l’application',
+  'appUpdate.checkError': 'Échec de la recherche de mise à jour',
+  'appUpdate.upToDate': 'AuiUpdater est à jour.',
+  'appUpdate.available': 'La version {version} est disponible.',
+  'appUpdate.publishedOn': 'Publiée le {date}',
+  'appUpdate.notes': 'Notes de version',
+  'appUpdate.install': 'Télécharger et installer',
+  'appUpdate.confirmTitle': 'Installer AuiUpdater {version} ?',
+  'appUpdate.confirmBody':
+    'La mise à jour sera téléchargée depuis la release GitHub officielle et sa signature sera vérifiée avant tout remplacement. AuiUpdater se fermera et redémarrera automatiquement ; vos paramètres et sauvegardes sont conservés.',
+  'appUpdate.confirmLabel': 'Télécharger et installer',
+  'appUpdate.downloading': 'Téléchargement de la mise à jour… {percent}',
+  'appUpdate.downloadingUnknown': 'Téléchargement de la mise à jour…',
+  'appUpdate.installError': 'La mise à jour n’a pas pu être installée',
+  'appUpdate.installStarted': 'Installation de la version {version}… AuiUpdater va redémarrer.',
+  'appUpdate.previewNotice': 'Mode aperçu web : les mises à jour de l’application sont désactivées.',
+
   // Vue de jeu (installation / mise à jour d'une version).
   'game.subtitle': 'Installer ou mettre à jour atrocityUI pour World of Warcraft {flavor}.',
   'game.officialSourceTitle': 'Source officielle uniquement.',
@@ -290,6 +312,8 @@ export const fr: Record<string, string> = {
     'Mode aperçu web : la boîte de dialogue de fichiers est indisponible. Saisissez le chemin manuellement dans le champ texte.',
   'preview.pickZipUnavailable':
     'Mode aperçu web : la boîte de dialogue de fichiers est indisponible. Saisissez le chemin de l’archive manuellement.',
+  'preview.appUpdateUnavailable':
+    'Mode aperçu web : les mises à jour de l’application nécessitent l’application de bureau Tauri. Aucune action réelle n’a été effectuée.',
 
   // Boîtes de dialogue natives (lib/tauri.ts).
   'dialog.chooseZipTitle': 'Choisir l’archive ZIP de l’addon',

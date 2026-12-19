@@ -15,6 +15,7 @@ import { checkForUpdates, detectInstallations, isWowRunning, openDownloadPage } 
 import { errorMessage, formatDateTime, truncateMiddle } from '../lib/format';
 import { useI18n } from '../i18n';
 import { Button } from '../components/Button';
+import { AppUpdateCard } from '../components/AppUpdateCard';
 import { Badge, Card, ErrorBanner, PageHeader, SkeletonLines } from '../components/ui';
 import { useToast } from '../components/Toast';
 
@@ -302,6 +303,8 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
           </div>
         )}
       </Card>
+
+      <AppUpdateCard />
 
       <Card>
         <h2 className="card-title">{t('dashboard.assistedDownload')}</h2>

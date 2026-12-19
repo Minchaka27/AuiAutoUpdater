@@ -123,6 +123,28 @@ export const en: Record<string, string> = {
   'dashboard.copiedToast': 'Copied to clipboard.',
   'dashboard.copyFailedToast': 'Copy is not possible in this environment.',
 
+  // Application self-update (components/AppUpdateCard.tsx).
+  'appUpdate.title': 'Application update',
+  'appUpdate.subtitle':
+    'AuiUpdater updates itself from the official GitHub releases. Every update is signature-verified before installation.',
+  'appUpdate.installedVersion': 'Installed version: {version}',
+  'appUpdate.check': 'Check for application update',
+  'appUpdate.checkError': 'Update check failed',
+  'appUpdate.upToDate': 'AuiUpdater is up to date.',
+  'appUpdate.available': 'Version {version} is available.',
+  'appUpdate.publishedOn': 'Published on {date}',
+  'appUpdate.notes': 'Release notes',
+  'appUpdate.install': 'Download and install',
+  'appUpdate.confirmTitle': 'Install AuiUpdater {version}?',
+  'appUpdate.confirmBody':
+    'The update will be downloaded from the official GitHub release and its signature will be verified before anything is replaced. AuiUpdater will close and restart automatically; your settings and backups are kept.',
+  'appUpdate.confirmLabel': 'Download and install',
+  'appUpdate.downloading': 'Downloading the update… {percent}',
+  'appUpdate.downloadingUnknown': 'Downloading the update…',
+  'appUpdate.installError': 'The update could not be installed',
+  'appUpdate.installStarted': 'Installing version {version}… AuiUpdater will restart.',
+  'appUpdate.previewNotice': 'Web preview mode: application updates are disabled.',
+
   // Game view (install / update a flavor).
   'game.subtitle': 'Install or update atrocityUI for World of Warcraft {flavor}.',
   'game.officialSourceTitle': 'Official source only.',
@@ -289,6 +311,8 @@ export const en: Record<string, string> = {
     'Web preview mode: the file dialog is unavailable. Enter the path manually in the text field.',
   'preview.pickZipUnavailable':
     'Web preview mode: the file dialog is unavailable. Enter the archive path manually.',
+  'preview.appUpdateUnavailable':
+    'Web preview mode: application updates require the Tauri desktop app. No real action was performed.',
 
   // Native dialogs (lib/tauri.ts).
   'dialog.chooseZipTitle': "Choose the addon's ZIP archive",

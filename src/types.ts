@@ -113,6 +113,14 @@ export interface UpdateCheckResult {
   message: string;
 }
 
+/** An AuiUpdater application update announced by the updater endpoint. */
+export interface AppUpdateInfo {
+  version: string;
+  currentVersion: string;
+  notes: string | null;
+  date: string | null;
+}
+
 /** Identifiers of the application views. */
 export type ViewId = 'dashboard' | 'retail' | 'forever' | 'backups' | 'settings' | 'logs';
 
