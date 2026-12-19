@@ -1,0 +1,10 @@
+{
+  "identifier": "default",
+  "description": "Permissions minimales pour la fenêtre principale d'AuiUpdater",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    "notification:default"
+  ]
+}

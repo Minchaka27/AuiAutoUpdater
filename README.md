@@ -1,0 +1,82 @@
+# AuiUpdater
+
+Unofficial, free and open source Windows companion for locally installing atrocityUI packs on two World of Warcraft installations:
+
+- **Retail / main game**: `World of Warcraft\_retail_`
+- **WoW Forever**: `World of Warcraft\_forever_`
+
+AuiUpdater contains no atrocityUI pack and does not bypass the official site's subscription. To use a pack, download it from your account at [atrocity.gg/perks](https://atrocity.gg/perks). The application can open this page in your usual browser and then detect the ZIP in Downloads; the download click and the installation confirmation remain manual.
+
+## MVP status
+
+This working version provides:
+
+- a React/Tauri interface with dashboard, Retail/Forever views, settings, backups and logs;
+- opening of the official Perks page and configurable monitoring of Downloads: new stable ZIPs are inspected then offered with a Retail/Forever choice and pre-filling of the installation view;
+- an icon in the Windows notification area;
+- detection of WoW folders and path validation;
+- inspection of a ZIP with SHA-256, checking of paths, links and sizes, then re-verification of the hash before installation;
+- an external backup of `Interface`, `Fonts` and `WTF`, preceded by a disk space check;
+- replacement of `Interface` and `Fonts` with rollback on handled errors;
+- restoration of a backup, with a safety backup of the current state;
+- checking for new versions via the **official changelog by default** or a custom HTTPS manifest, with Retail/Forever-filtered notes, manual/periodic checks and native Windows notifications, without downloading any pack;
+- the launch-at-Windows-startup setting via the user session's Run key.
+
+**Important limits:** a manual click on **Download** is still required on atrocity.gg. AuiUpdater reads no cookie or credential, does not drive the browser and bypasses no subscription control; a 100% automatic download would require an official API/authorization. Profile finalization happens in WoW with the appropriate `/aui` commands. Recovery after a brutal crash, release signing and automatic updating of AuiUpdater remain to be implemented. See [SECURITY.md](SECURITY.md).
+
+## Installation for development
+
+Prerequisites: Windows 10/11, Node.js 22, stable Rust and WebView2.
+
+```bash
+npm install
+npm run tauri:dev
+```
+
+To produce the build:
+
+```bash
+npm run build
+npm run tauri:build
+```
+
+Verification commands:
+
+```bash
+npm run test
+npm run build
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+```
+
+## MVP usage
+
+1. In **Settings**, choose the `_retail_` and/or `_forever_` folder, a backup folder **outside WoW** and the Downloads folder to monitor. Clearing that last field disables monitoring.
+2. Click **Open atrocity.gg/perks**, then click **Download** once in your usual browser for the pack matching your subscription.
+3. After two stable scans, the valid ZIP is offered. Choose **Retail** or **Forever**: the game view is opened with the folder and the ZIP pre-filled, then inspected. **Ignore** removes the ZIP from the queue without installing it. Manual selection remains available.
+4. Verify the folder, the pack name, its optional version and its SHA-256 fingerprint. No installation takes place at this stage.
+5. Completely close WoW, then confirm the installation. The application refuses to modify folders while the game is detected as open.
+6. Launch WoW and follow the atrocityUI installer. On the main character, `/aui install` is used for a full installation; `/aui load` loads the profiles on the other characters. After an update, `/aui update` may offer the newer profiles.
+
+To know the latest version without downloading a pack, click **Check for updates** in the Dashboard. The official changelog is used by default; you can disable it or choose a JSON manifest in **Settings -> Version source**.
+
+The application does not silently merge old addons with the pack: like the official procedure, it replaces `Interface` and `Fonts`. Therefore check the personal addons displayed in the warning and keep the backups.
+
+## Accepted archive format
+
+The ZIP must contain files in `Interface/` and `Fonts/`, either at its root or in a single parent folder. Other entries are not extracted. An optional `aui-updater-version.json` marker can indicate:
+
+```json
+{ "version": "1.2.3", "flavor": "retail" }
+```
+
+See [docs/MANIFEST.md](docs/MANIFEST.md) for the official changelog, the optional custom manifest format and the version marker in ZIPs.
+
+## Security and license
+
+The code is available under the MIT license; this license does not cover atrocityUI files and trademark. The project is neither affiliated with nor endorsed by Atrocity or Blizzard. The official site's terms notably prohibit sharing packs and bypassing their access controls.
+
+Recommended reading: [official guide](https://atrocity.gg/guide), [official commands](https://atrocity.gg/commands) and [official terms](https://atrocity.gg/terms).
+
+Additional documentation: [tests and validation](docs/TESTING.md), [version sources](docs/MANIFEST.md), [security](SECURITY.md) and [third-party components](THIRD_PARTY_NOTICES.md).

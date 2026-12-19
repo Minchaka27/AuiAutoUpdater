@@ -1,0 +1,334 @@
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
+import {
+  CircleCheck,
+  Copy,
+  ExternalLink,
+  Globe,
+  Infinity as InfinityIcon,
+  RefreshCw,
+  Settings as SettingsIcon,
+  TriangleAlert,
+} from 'lucide-react';
+import type { Flavor, GameStatus, Settings, UpdateCheckResult, ViewId } from '../types';
+import { FLAVOR_LABELS, OFFICIAL_CHANGELOG_URL } from '../types';
+import { checkForUpdates, detectInstallations, isWowRunning, openDownloadPage } from '../lib/tauri';
+import { errorMessage, formatDateTime, truncateMiddle } from '../lib/format';
+import { useI18n } from '../i18n';
+import { Button } from '../components/Button';
+import { Badge, Card, ErrorBanner, PageHeader, SkeletonLines } from '../components/ui';
+import { useToast } from '../components/Toast';
+
+type IconComponent = ComponentType<{ size?: number | string; className?: string }>;
+
+const FLAVOR_ICONS: Record<Flavor, IconComponent> = {
+  retail: Globe,
+  forever: InfinityIcon,
+};
+
+interface DashboardViewProps {
+  settings: Settings | null;
+  settingsLoading: boolean;
+  onNavigate: (view: ViewId) => void;
+}
+
+function StatusBadge({ status, loading }: { status: GameStatus | undefined; loading: boolean }) {
+  const { t } = useI18n();
+  if (loading && !status) return <Badge variant="neutral">{t('dashboard.statusAnalyzing')}</Badge>;
+  if (!status) return <Badge variant="neutral">{t('common.unknown')}</Badge>;
+  if (!status.path) return <Badge variant="neutral">{t('common.notConfigured')}</Badge>;
+  if (!status.exists) return <Badge variant="danger">{t('dashboard.statusFolderNotFound')}</Badge>;
+  if (!status.valid) return <Badge variant="warning">{t('dashboard.statusInvalidInstall')}</Badge>;
+  return <Badge variant="success">{t('dashboard.statusOperational')}</Badge>;
+}
+
+export function DashboardView({ settings, settingsLoading, onNavigate }: DashboardViewProps) {
+  const toast = useToast();
+  const { t, locale } = useI18n();
+  const [statuses, setStatuses] = useState<GameStatus[] | null>(null);
+  const [statusesLoading, setStatusesLoading] = useState(true);
+  const [statusesError, setStatusesError] = useState<string | null>(null);
+  const [wowRunning, setWowRunning] = useState<boolean | null>(null);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [updateLoading, setUpdateLoading] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const sourceUrl = settings?.manifestUrl?.trim() ?? '';
+
+  const refreshStatuses = useCallback(async () => {
+    setStatusesLoading(true);
+    setStatusesError(null);
+    try {
+      setStatuses(await detectInstallations());
+    } catch (err) {
+      setStatusesError(errorMessage(err));
+    } finally {
+      setStatusesLoading(false);
+    }
+  }, []);
+
+  const refreshWow = useCallback(async () => {
+    try {
+      setWowRunning(await isWowRunning());
+    } catch {
+      setWowRunning(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshStatuses();
+    void refreshWow();
+  }, [refreshStatuses, refreshWow, settings]);
+
+  const byFlavor = useMemo(() => {
+    const map = new Map<Flavor, GameStatus>();
+    for (const status of statuses ?? []) map.set(status.flavor, status);
+    return map;
+  }, [statuses]);
+
+  const runUpdateCheck = async () => {
+    if (!sourceUrl) return;
+    setUpdateLoading(true);
+    setUpdateError(null);
+    try {
+      setUpdateResult(await checkForUpdates(sourceUrl));
+    } catch (err) {
+      setUpdateResult(null);
+      setUpdateError(errorMessage(err));
+    } finally {
+      setUpdateLoading(false);
+    }
+  };
+
+  const openPerks = async () => {
+    try {
+      await openDownloadPage();
+      toast.push('info', t('dashboard.perksOpenedToast'));
+    } catch (err) {
+      toast.push('error', errorMessage(err));
+    }
+  };
+
+  const copyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.push('success', t('dashboard.copiedToast'));
+    } catch {
+      toast.push('error', t('dashboard.copyFailedToast'));
+    }
+  };
+
+  return (
+    <div className="stack">
+      <PageHeader
+        title={t('sidebar.dashboard')}
+        subtitle={t('dashboard.subtitle')}
+        actions={
+          <>
+            {wowRunning === true ? (
+              <Badge variant="warning" title={t('dashboard.wowRunningHint')}>
+                <TriangleAlert size={12} /> {t('dashboard.wowRunning')}
+              </Badge>
+            ) : wowRunning === false ? (
+              <Badge variant="success">
+                <CircleCheck size={12} /> {t('dashboard.wowClosed')}
+              </Badge>
+            ) : (
+              <Badge variant="neutral">{t('dashboard.wowUnknown')}</Badge>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<RefreshCw size={15} />}
+              loading={statusesLoading}
+              onClick={() => {
+                void refreshStatuses();
+                void refreshWow();
+              }}
+            >
+              {t('common.refresh')}
+            </Button>
+          </>
+        }
+      />
+
+      {statusesError && (
+        <ErrorBanner title={t('dashboard.detectError')} message={statusesError} onRetry={() => void refreshStatuses()} />
+      )}
+
+      <div className="card-grid">
+        {(['retail', 'forever'] as Flavor[]).map((flavor) => {
+          const Icon = FLAVOR_ICONS[flavor];
+          const status = byFlavor.get(flavor);
+          const configuredPath = flavor === 'retail' ? settings?.retailPath : settings?.foreverPath;
+          const path = status?.path || configuredPath || '';
+          return (
+            <Card key={flavor} className="flavor-card">
+              <div className="flavor-card-header">
+                <div className="flavor-icon">
+                  <Icon size={20} />
+                </div>
+                <div className="flavor-title">
+                  <h2>{FLAVOR_LABELS[flavor]}</h2>
+                  <span className="flavor-sub">
+                    {flavor === 'retail' ? t('dashboard.packRetail') : t('dashboard.packForever')}
+                  </span>
+                </div>
+                <StatusBadge status={status} loading={statusesLoading} />
+              </div>
+              {statusesLoading && !status ? (
+                <SkeletonLines count={3} />
+              ) : (
+                <dl className="detail-list">
+                  <dt>{t('common.path')}</dt>
+                  <dd className="mono truncate" title={path || undefined}>
+                    {path || '—'}
+                  </dd>
+                  <dt>{t('dashboard.installedVersion')}</dt>
+                  <dd>{status?.installedVersion ?? '—'}</dd>
+                  <dt>{t('dashboard.state')}</dt>
+                  <dd className="muted">
+                    {status?.message ??
+                      (settingsLoading ? t('dashboard.loadingSettings') : t('dashboard.noDetectionData'))}
+                  </dd>
+                </dl>
+              )}
+              <div className="card-actions">
+                <Button variant="primary" size="sm" onClick={() => onNavigate(flavor)}>
+                  {t('dashboard.manageInstall')}
+                </Button>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      <Card>
+        <h2 className="card-title">{t('common.updates')}</h2>
+        {sourceUrl ? (
+          <>
+            <p className="muted">
+              {sourceUrl === OFFICIAL_CHANGELOG_URL ? t('dashboard.officialChangelog') : t('dashboard.configuredManifest')}
+              <span className="mono">{sourceUrl}</span>
+            </p>
+            <div className="card-actions">
+              <Button variant="secondary" size="sm" loading={updateLoading} onClick={() => void runUpdateCheck()}>
+                {t('dashboard.checkUpdates')}
+              </Button>
+            </div>
+            {updateError && (
+              <ErrorBanner
+                title={t('dashboard.checkError')}
+                message={updateError}
+                onRetry={() => void runUpdateCheck()}
+              />
+            )}
+            {updateResult && (
+              <div className="update-result">
+                <p className="muted">
+                  {updateResult.message} {t('dashboard.checkedOn', { date: formatDateTime(updateResult.checkedAt, locale) })}
+                </p>
+                {updateResult.releases.length === 0 ? (
+                  <p className="muted">{t('dashboard.noReleases')}</p>
+                ) : (
+                  <ul className="release-list">
+                    {updateResult.releases.map((release) => {
+                      const url = release.url;
+                      return (
+                        <li key={`${release.flavor}-${release.version}`} className="release-item">
+                          <div className="release-head">
+                            <Badge variant={release.flavor === 'retail' ? 'info' : 'neutral'}>
+                              {FLAVOR_LABELS[release.flavor]}
+                            </Badge>
+                            <span className="mono release-version">{release.version}</span>
+                            {release.releasedAt && (
+                              <span className="muted">
+                                {t('dashboard.publishedOn', { date: formatDateTime(release.releasedAt, locale) })}
+                              </span>
+                            )}
+                            {release.sha256 && (
+                              <span className="muted mono release-sha" title={release.sha256}>
+                                {t('dashboard.sha256', { hash: truncateMiddle(release.sha256, 16) })}
+                              </span>
+                            )}
+                          </div>
+                          {release.notes && (
+                            <details className="release-details">
+                              <summary>{t('dashboard.viewChanges', { flavor: FLAVOR_LABELS[release.flavor] })}</summary>
+                              <p className="release-notes">{release.notes}</p>
+                            </details>
+                          )}
+                          {url && (
+                            <div className="release-url">
+                              <span className="mono truncate" title={url}>
+                                {url}
+                              </span>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                icon={<Copy size={14} />}
+                                onClick={() => void copyText(url)}
+                              >
+                                {t('dashboard.copyLink')}
+                              </Button>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="empty-inline">
+            <p className="muted">{t('dashboard.updatesDisabled')}</p>
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<SettingsIcon size={15} />}
+              onClick={() => onNavigate('settings')}
+            >
+              {t('common.openSettings')}
+            </Button>
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <h2 className="card-title">{t('dashboard.assistedDownload')}</h2>
+        <p className="muted">{t('dashboard.assistedDownloadBody')}</p>
+        <p className="mono muted truncate" title={settings?.downloadsPath || undefined}>
+          {settings?.downloadsPath
+            ? t('dashboard.watchedFolder', { path: settings.downloadsPath })
+            : t('dashboard.watchDisabled')}
+        </p>
+        <div className="card-actions">
+          <Button variant="primary" size="sm" icon={<ExternalLink size={15} />} onClick={() => void openPerks()}>
+            {t('common.openPerks')}
+          </Button>
+          <Button variant="ghost" size="sm" icon={<SettingsIcon size={15} />} onClick={() => onNavigate('settings')}>
+            {t('dashboard.configureDownloads')}
+          </Button>
+        </div>
+      </Card>
+
+      <Card>
+        <h2 className="card-title">{t('dashboard.howItWorks')}</h2>
+        <ol className="steps-list">
+          <li>
+            {t('dashboard.step1a')}<strong>atrocityUI</strong> {t('dashboard.step1b')}{' '}
+            <strong>atrocity.gg/perks</strong>
+            {t('dashboard.step1c')}
+          </li>
+          <li>
+            {t('dashboard.step2a')} <strong>Retail</strong> {t('dashboard.step2b')} <strong>Forever</strong>
+            {t('dashboard.step2c')}
+          </li>
+          <li>
+            {t('dashboard.step3a')} <span className="mono">/aui</span> {t('dashboard.step3b')}
+          </li>
+        </ol>
+      </Card>
+    </div>
+  );
+}

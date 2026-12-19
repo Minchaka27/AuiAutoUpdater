@@ -1,0 +1,64 @@
+# Tests and validation
+
+## Automated checks
+
+```bash
+npm test
+npm run build
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+npm run tauri:build
+```
+
+The Rust tests use only temporary folders and synthetic ZIPs. They notably cover:
+
+- ZIP structures at the root and in a parent folder;
+- Downloads detection: baseline, two stable scans, partial files, prompt removal and reactivation;
+- the `dismiss_download`, `inspect_archive` and `validate_game_folder` commands going through the Tauri IPC wrapper;
+- inspection on a thread with a 1 MiB stack, regression of the Windows stack overflow;
+- `..` traversals, symbolic links and incorrect game markers;
+- a correct SHA-256 hash and a different hash;
+- installation preserving `WTF`;
+- rollback when a second folder fails;
+- restoration and its safety backup;
+- independent Retail and Forever retention;
+- refusal in case of insufficient disk space;
+- version comparison and reading of a manifest on a loopback `tiny_http` server, with timeout;
+- parsing of the official changelog: deduplication, dates, summary-only refused, Midnight/Retail/Forever markers and profile prefixes;
+- review cases: redirect chains and real limit of 10 hops, credentials refused, unknown `game`, IPv4/IPv6 loopback, version/release ceilings, duplicates, normalized versions, strict notes limit and normalized empty source;
+- the official changelog as default source and preservation of a disabled source after serialization.
+
+The frontend tests cover the formatting and error helpers. The TypeScript/Vite build checks the contracts and the views.
+
+## Runtime testing performed
+
+The Tauri debug mode was launched with a disposable WebView profile, synthetic `_retail_`/`_forever_` folders and test ZIPs. Via the local WebView debugging protocol, the following scenarios were verified:
+
+- a ZIP already present at startup is ignored and a ZIP without pack structure is filtered;
+- a new valid ZIP displays the prompt with its name, size and path;
+- "Ignore" removes the prompt without installation;
+- the Retail and Forever choices open the correct view, pre-fill the folder and the ZIP, then display the inspection and the detected version;
+- the direct IPC call `inspect_archive` succeeds in the real WebView.
+
+This walkthrough revealed a stack overflow caused by a 1 MiB SHA-256 buffer allocated on the Windows main thread's stack. The buffer is now allocated on the heap and a regression test with a stack limited to 1 MiB covers this case.
+
+No installation was confirmed during these tests: the synthetic files' fingerprints remained identical and no backup was created. Detection correctly reported the already-open `Wow.exe` session; this session was neither closed nor modified.
+
+The real check of the official changelog was then performed in the WebView with notifications and the scheduler disabled. Version 31.1 and its date were displayed for Retail and Forever. The Retail notes contain the Midnight/Retail changes without the excluded Forever changes; the Forever notes contain the Forever changes and profiles without the excluded Retail changes. No file was downloaded.
+
+Production builds and NSIS installers were also generated. The release executables passed the Retail choice and the "Ignore" button, then the final build validated the real check of the official changelog in the WebView, without crash or installation. A transient TLS error appeared during the trials; the "Retry" button and the following check confirmed that it was not a persistent failure.
+
+## Validation still needed before release
+
+These checks do not replace a test on real copies of WoW:
+
+1. Use two disposable `_retail_` and `_forever_` copies, never the user's only installation.
+2. Completely close WoW and verify the blocking if the game remains open.
+3. Use a legally obtained official pack, compare its hash and test installation then restoration.
+4. Check the personal addons moved with `Interface`, as well as the `/aui` profiles in game.
+5. Test a network outage, a nearly full disk, a corrupted archive and a write-protected folder.
+6. Test notifications and automatic startup on a test Windows account.
+7. Sign the executable and the installer, then verify SmartScreen and the AuiUpdater update across two successive versions.
+
+No paid official archive is needed in CI and no real pack was used during the automated tests.

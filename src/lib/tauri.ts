@@ -1,0 +1,281 @@
+/**
+ * Access layer for the AuiUpdater Tauri commands.
+ *
+ * - In the desktop app, each function calls `invoke` with camelCase
+ *   arguments (Tauri / serde convention).
+ * - Outside Tauri (browser, standalone `npm run dev`), a clearly identified
+ *   "web preview mode" takes over: reads return fake data marked as such,
+ *   and any real action (installation, restore) fails explicitly. Never fake
+ *   a success.
+ *
+ * The `@tauri-apps/*` imports are dynamic so that preview mode never has to
+ * load the Tauri runtime.
+ *
+ * User-facing preview messages go through the i18n module (module-level `t`,
+ * bound to the active locale).
+ */
+import type {
+  ArchiveInspection,
+  BackupEntry,
+  DetectedDownload,
+  Flavor,
+  GameStatus,
+  InstallResult,
+  LogEntry,
+  RestoreResult,
+  Settings,
+  UpdateCheckResult,
+} from '../types';
+import { DEFAULT_CHECK_INTERVAL_MINUTES, OFFICIAL_CHANGELOG_URL } from '../types';
+import { t } from '../i18n';
+
+/** Error thrown when a Tauri command is called in web preview mode. */
+export class PreviewModeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PreviewModeError';
+  }
+}
+
+/** Detects the presence of the Tauri runtime injected into the webview. */
+export function isTauriRuntime(): boolean {
+  if (typeof window === 'undefined') return false;
+  const w = window as unknown as Record<string, unknown>;
+  return '__TAURI_INTERNALS__' in w || '__TAURI__' in w;
+}
+
+/** True when the interface runs in a plain browser (development). */
+export const isPreviewMode: boolean = !isTauriRuntime();
+
+const PREVIEW_DELAY_MS = 350;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function previewUnavailable(command: string): PreviewModeError {
+  return new PreviewModeError(t('preview.commandUnavailable', { command }));
+}
+
+async function call<T>(
+  command: string,
+  args: Record<string, unknown> | undefined,
+  preview: (() => T) | null,
+): Promise<T> {
+  if (isPreviewMode) {
+    // Artificial latency so that loading states are visible in preview.
+    await delay(PREVIEW_DELAY_MS);
+    if (preview) return preview();
+    throw previewUnavailable(command);
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<T>(command, args);
+}
+
+/* --------------------------------------------------------------------------
+ * Settings
+ * ------------------------------------------------------------------------ */
+
+const previewSettings: Settings = {
+  retailPath: null,
+  foreverPath: null,
+  backupRoot: 'C:\\AuiUpdater\\Backups',
+  downloadsPath: 'C:\\Users\\you\\Downloads',
+  manifestUrl: OFFICIAL_CHANGELOG_URL,
+  checkIntervalMinutes: DEFAULT_CHECK_INTERVAL_MINUTES,
+  notificationsEnabled: true,
+  launchOnStartup: false,
+  retainBackups: 5,
+};
+
+export function loadSettings(): Promise<Settings> {
+  return call<Settings>('load_settings', undefined, () => ({ ...previewSettings }));
+}
+
+export function saveSettings(settings: Settings): Promise<Settings> {
+  // In preview, the provided settings are returned without being persisted;
+  // the interface says so explicitly in the confirmation message.
+  return call<Settings>('save_settings', { settings }, () => ({ ...settings }));
+}
+
+/** Opens only the official Perks page in the default browser. */
+export function openDownloadPage(): Promise<void> {
+  return call<void>('open_download_page', undefined, null);
+}
+
+/** Reads the stable ZIPs detected by the backend, without removing them from the queue. */
+export function pendingDownloads(): Promise<DetectedDownload[]> {
+  return call<DetectedDownload[]>('pending_downloads', undefined, () => []);
+}
+
+/** Removes a download from the queue after a choice or "Later". */
+export function dismissDownload(path: string): Promise<void> {
+  return call<void>('dismiss_download', { path }, () => undefined);
+}
+
+/* --------------------------------------------------------------------------
+ * Installation detection / validation
+ * ------------------------------------------------------------------------ */
+
+export function detectInstallations(): Promise<GameStatus[]> {
+  return call<GameStatus[]>('detect_installations', undefined, () => [
+    {
+      flavor: 'retail',
+      path: '',
+      exists: false,
+      valid: false,
+      message: t('preview.detectFake'),
+      installedVersion: null,
+    },
+    {
+      flavor: 'forever',
+      path: '',
+      exists: false,
+      valid: false,
+      message: t('preview.detectFake'),
+      installedVersion: null,
+    },
+  ]);
+}
+
+export function validateGameFolder(path: string, flavor: Flavor): Promise<GameStatus> {
+  return call<GameStatus>('validate_game_folder', { path, flavor }, () => ({
+    flavor,
+    path,
+    exists: false,
+    valid: false,
+    message: t('preview.validateFake'),
+    installedVersion: null,
+  }));
+}
+
+/* --------------------------------------------------------------------------
+ * Archives and installation
+ * ------------------------------------------------------------------------ */
+
+export function inspectArchive(path: string): Promise<ArchiveInspection> {
+  return call<ArchiveInspection>('inspect_archive', { path }, () => ({
+    fileName: path.split(/[\\/]/).pop() ?? path,
+    sizeBytes: 0,
+    sha256: t('preview.hashUnavailable'),
+    hasInterface: false,
+    hasFonts: false,
+    version: null,
+    warnings: [t('preview.inspectFake')],
+    fileCount: 0,
+  }));
+}
+
+export interface InstallArchiveArgs {
+  archivePath: string;
+  flavor: Flavor;
+  gameDir: string;
+  backupRoot: string;
+  version?: string | null;
+  expectedSha256?: string | null;
+}
+
+export function installArchive(args: InstallArchiveArgs): Promise<InstallResult> {
+  // Deliberately no simulation in preview: a real installation requires Tauri.
+  return call<InstallResult>('install_archive', { ...args }, null);
+}
+
+/* --------------------------------------------------------------------------
+ * Backups / restore
+ * ------------------------------------------------------------------------ */
+
+export function listBackups(backupRoot: string): Promise<BackupEntry[]> {
+  return call<BackupEntry[]>('list_backups', { backupRoot }, () => [
+    {
+      id: 'preview-retail-0001',
+      flavor: 'retail',
+      createdAt: new Date(Date.now() - 26 * 3600 * 1000).toISOString(),
+      gameDir: 'C:\\Games\\WoW\\_retail_\\ (example)',
+      version: '0.0.0-example',
+      path: `${backupRoot}\\preview-retail-0001`,
+      sizeBytes: 2431332,
+    },
+    {
+      id: 'preview-forever-0001',
+      flavor: 'forever',
+      createdAt: new Date(Date.now() - 74 * 3600 * 1000).toISOString(),
+      gameDir: 'C:\\Games\\WoW Forever\\ (example)',
+      version: null,
+      path: `${backupRoot}\\preview-forever-0001`,
+      sizeBytes: 1204992,
+    },
+  ]);
+}
+
+export interface RestoreBackupArgs {
+  backupId: string;
+  backupRoot: string;
+  gameDir: string;
+  flavor: Flavor;
+}
+
+export function restoreBackup(args: RestoreBackupArgs): Promise<RestoreResult> {
+  // Same as installation: never fake a success in web preview.
+  return call<RestoreResult>('restore_backup', { ...args }, null);
+}
+
+/* --------------------------------------------------------------------------
+ * Logs, updates, WoW detection
+ * ------------------------------------------------------------------------ */
+
+export function readLogs(): Promise<LogEntry[]> {
+  return call<LogEntry[]>('read_logs', undefined, () => [
+    {
+      timestamp: new Date(Date.now() - 120000).toISOString(),
+      level: 'INFO',
+      message: t('preview.logsFake'),
+    },
+    {
+      timestamp: new Date(Date.now() - 60000).toISOString(),
+      level: 'WARN',
+      message: t('preview.logWarningExample'),
+    },
+    {
+      timestamp: new Date().toISOString(),
+      level: 'ERROR',
+      message: t('preview.logErrorExample'),
+    },
+  ]);
+}
+
+export function checkForUpdates(sourceUrl: string): Promise<UpdateCheckResult> {
+  return call<UpdateCheckResult>('check_for_updates', { manifestUrl: sourceUrl }, null);
+}
+
+export function isWowRunning(): Promise<boolean> {
+  return call<boolean>('is_wow_running', undefined, () => false);
+}
+
+/* --------------------------------------------------------------------------
+ * Native dialogs (dialog plugin)
+ * ------------------------------------------------------------------------ */
+
+/** Opens the native folder picker; returns null if the user cancels. */
+export async function pickFolder(title: string): Promise<string | null> {
+  if (isPreviewMode) {
+    throw new PreviewModeError(t('preview.pickFolderUnavailable'));
+  }
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const selected = await open({ directory: true, multiple: false, title });
+  return typeof selected === 'string' ? selected : null;
+}
+
+/** Opens the native file picker filtered on ZIP archives. */
+export async function pickZipArchive(title = t('dialog.chooseZipTitle')): Promise<string | null> {
+  if (isPreviewMode) {
+    throw new PreviewModeError(t('preview.pickZipUnavailable'));
+  }
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const selected = await open({
+    directory: false,
+    multiple: false,
+    title,
+    filters: [{ name: t('dialog.zipFilterName'), extensions: ['zip'] }],
+  });
+  return typeof selected === 'string' ? selected : null;
+}
