@@ -12,6 +12,12 @@ const REQUIRED_STABLE_SCANS: u8 = 2;
 const MAX_PENDING_DOWNLOADS: usize = 20;
 const MAX_DOWNLOAD_SIZE: u64 = 4 * 1024 * 1024 * 1024;
 
+/// Default file name prefix of pack archives downloaded from atrocity.gg/perks.
+/// Compared case-insensitively; browser duplicate downloads keep the prefix
+/// (e.g. "atrocityUI (1).zip"). Archives with any other name are ignored by
+/// the watcher — they can still be installed by selecting them manually.
+pub const PACK_FILE_PREFIX: &str = "atrocityui";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct FileStamp {
     size: u64,
@@ -66,7 +72,11 @@ impl DownloadTracker {
             let Some(file_name) = path.file_name().map(|name| name.to_string_lossy()) else {
                 continue;
             };
-            if !file_name.to_lowercase().ends_with(".zip") || assert_not_link(&path).is_err() {
+            let lower_name = file_name.to_lowercase();
+            if !lower_name.starts_with(PACK_FILE_PREFIX)
+                || !lower_name.ends_with(".zip")
+                || assert_not_link(&path).is_err()
+            {
                 continue;
             }
             current.insert(
@@ -219,7 +229,7 @@ mod tests {
     #[test]
     fn ignores_files_that_predate_the_watcher() {
         let temp = tempdir().unwrap();
-        let archive = temp.path().join("old.zip");
+        let archive = temp.path().join("atrocityUI-old.zip");
         write(&archive, b"old");
         let mut tracker = DownloadTracker::default();
 
@@ -263,7 +273,7 @@ mod tests {
         let temp = tempdir().unwrap();
         let mut tracker = DownloadTracker::default();
         tracker.scan(Some(temp.path()), Utc::now()).unwrap();
-        let archive = temp.path().join("pack.zip");
+        let archive = temp.path().join("atrocityUI-pack.zip");
         write(&archive, b"a");
         tracker.scan(Some(temp.path()), Utc::now()).unwrap();
 
@@ -281,7 +291,7 @@ mod tests {
     #[test]
     fn detects_a_replaced_preexisting_zip() {
         let temp = tempdir().unwrap();
-        let archive = temp.path().join("pack.zip");
+        let archive = temp.path().join("atrocityUI-pack.zip");
         write(&archive, b"old");
         let mut tracker = DownloadTracker::default();
         tracker.scan(Some(temp.path()), Utc::now()).unwrap();
@@ -302,7 +312,7 @@ mod tests {
         let temp = tempdir().unwrap();
         let mut tracker = DownloadTracker::default();
         tracker.scan(Some(temp.path()), Utc::now()).unwrap();
-        write(&temp.path().join("pack.zip"), b"complete");
+        write(&temp.path().join("atrocityUI-pack.zip"), b"complete");
         tracker.scan(Some(temp.path()), Utc::now()).unwrap();
         tracker.scan(Some(temp.path()), Utc::now()).unwrap();
         assert_eq!(tracker.pending().len(), 1);
@@ -323,13 +333,16 @@ mod tests {
         let temp = tempdir().unwrap();
         let mut tracker = DownloadTracker::default();
         tracker.scan(Some(temp.path()), Utc::now()).unwrap();
-        write(&temp.path().join("pack.zip.crdownload"), b"partial");
+        write(
+            &temp.path().join("atrocityUI-pack.zip.crdownload"),
+            b"partial",
+        );
         write(&temp.path().join("notes.txt"), b"notes");
         tracker.scan(Some(temp.path()), Utc::now()).unwrap();
         tracker.scan(Some(temp.path()), Utc::now()).unwrap();
         assert!(tracker.pending().is_empty());
 
-        let archive = temp.path().join("pack.zip");
+        let archive = temp.path().join("atrocityUI-pack.zip");
         write(&archive, b"complete");
         tracker.scan(Some(temp.path()), Utc::now()).unwrap();
         tracker.scan(Some(temp.path()), Utc::now()).unwrap();
@@ -338,5 +351,32 @@ mod tests {
         assert!(tracker.pending().is_empty());
         tracker.scan(Some(temp.path()), Utc::now()).unwrap();
         assert!(tracker.pending().is_empty());
+    }
+
+    #[test]
+    fn ignores_zips_whose_name_does_not_start_with_the_pack_prefix() {
+        let temp = tempdir().unwrap();
+        let mut tracker = DownloadTracker::default();
+        tracker.scan(Some(temp.path()), Utc::now()).unwrap();
+        write(&temp.path().join("other.zip"), b"unrelated archive");
+        write(
+            &temp.path().join("myatrocityUI.zip"),
+            b"prefix not at start",
+        );
+        write(&temp.path().join("atrocityUI-notes.txt"), b"not a zip");
+        tracker.scan(Some(temp.path()), Utc::now()).unwrap();
+        let detected = tracker.scan(Some(temp.path()), Utc::now()).unwrap();
+        assert!(detected.is_empty());
+        assert!(tracker.pending().is_empty());
+
+        // A matching name is still detected.
+        write(
+            &temp.path().join("atrocityUI (1).zip"),
+            b"duplicate download",
+        );
+        tracker.scan(Some(temp.path()), Utc::now()).unwrap();
+        let detected = tracker.scan(Some(temp.path()), Utc::now()).unwrap();
+        assert_eq!(detected.len(), 1);
+        assert_eq!(detected[0].file_name, "atrocityUI (1).zip");
     }
 }

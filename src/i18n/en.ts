@@ -275,7 +275,7 @@ export const en: Record<string, string> = {
   'settings.backupRootHint': 'Backups created before each installation are stored there.',
   'settings.downloadsLabel': 'Watched Downloads folder',
   'settings.downloadsHint':
-    'New stable ZIPs are detected there automatically. Leave empty to disable. No browser cookie or credential is read.',
+    'New stable ZIPs whose name starts with "atrocityUI" (the default pack file name) are detected there automatically. Leave empty to disable. No browser cookie or credential is read.',
   'settings.browseRetailTitle': 'Choose the Retail folder',
   'settings.browseForeverTitle': 'Choose the Forever folder',
   'settings.browseBackupTitle': 'Choose the backup folder',
