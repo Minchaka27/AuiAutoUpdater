@@ -22,6 +22,9 @@ The Rust tests use only temporary folders and synthetic ZIPs. They notably cover
 - installation preserving `WTF`;
 - rollback when a second folder fails;
 - restoration and its safety backup;
+- a restore leaving untouched a folder that the backup does not contain, and refusing a backup with no folder;
+- backup sizes read from the `backup.json` manifest instead of rescanning the files;
+- refusal of a second installation or restore while one is running;
 - independent Retail and Forever retention;
 - refusal in case of insufficient disk space;
 - version comparison and reading of a manifest on a loopback `tiny_http` server, with timeout;

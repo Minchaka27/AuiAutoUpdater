@@ -12,6 +12,8 @@ AuiUpdater modifies game folders and processes archives downloaded by the user. 
 - Available space is checked on the WoW and backup volumes before installation.
 - Symbolic links and Windows reparse points are refused in copied folders.
 - Installation uses an external backup and rollback for handled errors.
+- Only one installation or restore runs at a time; a second request is refused instead of interleaving folder renames.
+- A restore replaces only the folders recorded in the chosen backup: a folder created afterwards, such as `WTF`, is left untouched. A backup that contains no folder is refused.
 - The version connector uses the official changelog or a custom HTTPS manifest, refuses credentials in URLs, re-checks each redirect and limits each response to 1 MB as well as the number of releases. It downloads no pack and bypasses no access.
 
 ## Limits to know

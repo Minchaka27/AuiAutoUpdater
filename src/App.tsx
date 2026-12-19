@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlaskConical } from 'lucide-react';
 import type { DetectedDownload, Flavor, IncomingArchive, Settings, ViewId } from './types';
 import {
@@ -12,6 +12,7 @@ import { useI18n } from './i18n';
 import { Sidebar } from './components/Sidebar';
 import { ErrorBanner } from './components/ui';
 import { DownloadPrompt } from './components/DownloadPrompt';
+import { CloseDialog } from './components/CloseDialog';
 import { useToast } from './components/Toast';
 import { DashboardView } from './views/DashboardView';
 import { GameView } from './views/GameView';
@@ -30,6 +31,10 @@ export default function App() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [downloadActionBusy, setDownloadActionBusy] = useState(false);
   const [incomingArchive, setIncomingArchive] = useState<IncomingArchive | null>(null);
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+  // Set only when the user explicitly chose "Quit completely": the close
+  // request is then allowed through instead of reopening the dialog.
+  const allowCloseRef = useRef(false);
 
   const refreshSettings = useCallback(async () => {
     setSettingsLoading(true);
@@ -71,6 +76,44 @@ export default function App() {
       cancelled = true;
       window.clearInterval(interval);
     };
+  }, []);
+
+  // Window close button (or Alt+F4): ask whether to minimize to the taskbar
+  // (process keeps running) or quit completely, instead of always exiting.
+  useEffect(() => {
+    if (isPreviewMode) return;
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+    void (async () => {
+      const { getCurrentWindow } = await import('@tauri-apps/api/window');
+      if (cancelled) return;
+      unlisten = await getCurrentWindow().onCloseRequested((event) => {
+        if (allowCloseRef.current) return;
+        event.preventDefault();
+        setCloseDialogOpen(true);
+      });
+    })();
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+
+  const handleMinimize = useCallback(async () => {
+    setCloseDialogOpen(false);
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    await getCurrentWindow().minimize();
+  }, []);
+
+  const handleQuit = useCallback(async () => {
+    allowCloseRef.current = true;
+    setCloseDialogOpen(false);
+    try {
+      const { getCurrentWindow } = await import('@tauri-apps/api/window');
+      await getCurrentWindow().close();
+    } catch {
+      allowCloseRef.current = false;
+    }
   }, []);
 
   const handleSettingsSaved = useCallback((saved: Settings) => {
@@ -186,6 +229,12 @@ export default function App() {
         busy={downloadActionBusy}
         onChoose={(flavor) => void handleChooseDownload(flavor)}
         onDismiss={() => void handleDismissDownload()}
+      />
+      <CloseDialog
+        open={closeDialogOpen}
+        onMinimize={() => void handleMinimize()}
+        onQuit={() => void handleQuit()}
+        onCancel={() => setCloseDialogOpen(false)}
       />
     </div>
   );

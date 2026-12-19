@@ -11,7 +11,7 @@ use model::*;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use tauri::{AppHandle, Manager, State};
 
 pub struct AppState {
@@ -19,6 +19,7 @@ pub struct AppState {
     settings: Mutex<Settings>,
     logs: Mutex<Vec<LogEntry>>,
     download_tracker: Mutex<downloads::DownloadTracker>,
+    operation: Mutex<()>,
 }
 
 fn default_downloads_path() -> Option<String> {
@@ -53,7 +54,23 @@ impl AppState {
             settings: Mutex::new(settings),
             logs: Mutex::new(Vec::new()),
             download_tracker: Mutex::new(downloads::DownloadTracker::default()),
+            operation: Mutex::new(()),
         })
+    }
+
+    /// Reserves the game folders for one destructive operation.
+    ///
+    /// Installation and restoration both swap folders in place: running two of
+    /// them at once would interleave their renames. The guard is released when
+    /// the operation finishes, so the interface can try again afterwards.
+    fn begin_operation(&self) -> Result<MutexGuard<'_, ()>, String> {
+        match self.operation.try_lock() {
+            Ok(guard) => Ok(guard),
+            Err(TryLockError::Poisoned(poisoned)) => Ok(poisoned.into_inner()),
+            Err(TryLockError::WouldBlock) => Err(
+                "Another installation or restore is already running. Wait for it to finish.".into(),
+            ),
+        }
     }
 
     fn settings(&self) -> Settings {
@@ -316,6 +333,7 @@ async fn install_archive(
 ) -> Result<InstallResult, String> {
     let state = state.inner().clone();
     run_blocking(move || {
+        let _operation = state.begin_operation()?;
         ensure_wow_closed()?;
         let settings = state.settings();
         let game_dir = if game_dir.trim().is_empty() {
@@ -390,6 +408,7 @@ async fn restore_backup(
 ) -> Result<RestoreResult, String> {
     let state = state.inner().clone();
     run_blocking(move || {
+        let _operation = state.begin_operation()?;
         ensure_wow_closed()?;
         let settings = state.settings();
         let root = if backup_root.trim().is_empty() {
@@ -442,12 +461,10 @@ async fn check_for_updates(
         .releases
         .iter()
         .filter(|release| {
-            let current = versions
-                .get(&release.flavor)
-                .cloned()
-                .flatten()
-                .unwrap_or_default();
-            updates::is_newer_version(&release.version, &current)
+            // No notification for a flavor with nothing installed:
+            // there is nothing to update.
+            let installed = versions.get(&release.flavor).cloned().flatten();
+            updates::is_update_available(installed.as_deref(), &release.version)
         })
         .collect::<Vec<_>>();
     if notifications_enabled && !new_releases.is_empty() {
@@ -705,12 +722,9 @@ fn start_update_scheduler(app: AppHandle) {
                     let release_count = result.releases.len();
                     let state = app.state::<Arc<AppState>>();
                     for release in result.releases {
-                        let current = versions
-                            .get(&release.flavor)
-                            .cloned()
-                            .flatten()
-                            .unwrap_or_default();
-                        if !updates::is_newer_version(&release.version, &current)
+                        // Nothing installed for this flavor: nothing to update.
+                        let installed = versions.get(&release.flavor).cloned().flatten();
+                        if !updates::is_update_available(installed.as_deref(), &release.version)
                             || notified.get(&release.flavor) == Some(&release.version)
                         {
                             continue;
@@ -839,6 +853,19 @@ mod tests {
                 invoke_key: tauri::test::INVOKE_KEY.to_string(),
             },
         )
+    }
+
+    #[test]
+    fn a_concurrent_destructive_operation_is_refused() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = AppState::new(temp.path().to_path_buf()).unwrap();
+
+        let running = state.begin_operation().unwrap();
+        assert!(state.begin_operation().is_err());
+
+        // The refusal does not poison the lock: the next attempt succeeds.
+        drop(running);
+        assert!(state.begin_operation().is_ok());
     }
 
     #[test]

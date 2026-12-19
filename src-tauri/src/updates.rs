@@ -437,6 +437,19 @@ fn validate_release(release: &ReleaseInfo) -> CoreResult<()> {
     Ok(())
 }
 
+/// True when `candidate` is a newer release than the installed version.
+/// A flavor with nothing installed (no version read from its game folder)
+/// has nothing to update, so no update is ever reported for it.
+pub fn is_update_available(installed: Option<&str>, candidate: &str) -> bool {
+    match installed
+        .map(str::trim)
+        .filter(|version| !version.is_empty())
+    {
+        Some(current) => is_newer_version(candidate, current),
+        None => false,
+    }
+}
+
 pub fn is_newer_version(candidate: &str, current: &str) -> bool {
     let candidate = candidate.trim();
     let current = current.trim();
@@ -813,6 +826,17 @@ mod tests {
         assert!(!is_newer_version("1.0.0", "1.0"));
         assert!(!is_newer_version("1.0", "1.0.1"));
         assert!(is_newer_version("2.0", ""));
+    }
+
+    #[test]
+    fn no_update_is_reported_without_an_installed_version() {
+        // A flavor with nothing installed has nothing to update.
+        assert!(!is_update_available(None, "31.1"));
+        assert!(!is_update_available(Some(""), "31.1"));
+        assert!(!is_update_available(Some("   "), "31.1"));
+        assert!(is_update_available(Some("31"), "31.1"));
+        assert!(!is_update_available(Some("31.1"), "31.1"));
+        assert!(!is_update_available(Some("31.1"), "31"));
     }
 
     #[test]
