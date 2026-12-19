@@ -13,10 +13,9 @@ interface ErrorBoundaryState {
 
 /**
  * Last-resort fallback: a render exception must never leave a blank window
- * with no explanation and no way out. The crash is logged to the console
- * (and thus to the persistent log file via the backend when possible) and
- * the user gets a clear message plus a reload button. Game folders and
- * backups are never touched by a render error.
+ * with no explanation and no way out. The crash is logged to the webview
+ * console (dev tools) and the user gets a clear message plus a reload
+ * button. Game folders and backups are never touched by a render error.
  */
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = { error: null };

@@ -39,6 +39,7 @@ export function CloseDialog({ open, onMinimizeToTray, onQuit, onCancel }: CloseD
   return (
     <div
       className="modal-overlay"
+      role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCancel();
       }}

@@ -206,6 +206,7 @@ export default function App() {
         <main className="app-content">
           {interruptedOperations.length > 0 && (
             <ErrorBanner
+              variant="warning"
               title={t('app.interruptedTitle')}
               message={t('app.interruptedBody', {
                 paths: interruptedOperations.map((operation) => operation.path).join(', '),

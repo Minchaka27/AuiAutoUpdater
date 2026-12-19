@@ -49,6 +49,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   return (
     <div
       className="modal-overlay"
+      role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onCancel();
       }}

@@ -35,6 +35,7 @@ export function DownloadPrompt({ download, busy, onChoose, onDismiss }: Download
   return (
     <div
       className="modal-overlay"
+      role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onDismiss();
       }}
