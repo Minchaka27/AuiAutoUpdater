@@ -55,3 +55,19 @@ A pack may contain at its root (or at the root of its single parent folder):
 File name: `aui-updater-version.json`.
 
 Without a marker, the user can enter a version during installation. If the marker contains `flavor`, it must match the target folder. This marker is optional and must not be added to official packs without their author's agreement.
+
+## Installed version read from the WoW folder
+
+The dashboard reads the installed version **from the game folder itself**, never from a local cache (`state.json` is no longer used for versions). Two sources, in order:
+
+1. **The pack's own `.toc` file** — `Interface/AddOns/atrocityUI/atrocityUI.toc`, tag `## Version:`. Since pack release 30.1 this tag is the release version shown on the official website, so it is the real pack version. It is present even for packs installed manually, outside AuiUpdater.
+2. **The AuiUpdater marker** (fallback) — written at installation time into `<WoW folder>/Interface/aui-updater-version.json`, using the version detected in the ZIP or entered by the user:
+
+```json
+{
+  "version": "1.2.3",
+  "flavor": "retail"
+}
+```
+
+If neither source yields a valid version, the folder is reported as valid but **no pack is detected as installed**. The marker lives inside `Interface/`, so it is swapped in atomically with the pack, covered by the same backup and rollback, and a restore brings back the marker of the restored state.

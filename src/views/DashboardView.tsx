@@ -31,6 +31,13 @@ interface DashboardViewProps {
   onNavigate: (view: ViewId) => void;
 }
 
+/**
+ * Last known statuses, kept across view remounts so the cards never flash a
+ * skeleton while a refresh is in flight (navigation back to the dashboard,
+ * settings change...).
+ */
+let cachedStatuses: GameStatus[] | null = null;
+
 function StatusBadge({ status, loading }: { status: GameStatus | undefined; loading: boolean }) {
   const { t } = useI18n();
   if (loading && !status) return <Badge variant="neutral">{t('dashboard.statusAnalyzing')}</Badge>;
@@ -44,8 +51,8 @@ function StatusBadge({ status, loading }: { status: GameStatus | undefined; load
 export function DashboardView({ settings, settingsLoading, onNavigate }: DashboardViewProps) {
   const toast = useToast();
   const { t, locale } = useI18n();
-  const [statuses, setStatuses] = useState<GameStatus[] | null>(null);
-  const [statusesLoading, setStatusesLoading] = useState(true);
+  const [statuses, setStatuses] = useState<GameStatus[] | null>(cachedStatuses);
+  const [statusesLoading, setStatusesLoading] = useState(cachedStatuses === null);
   const [statusesError, setStatusesError] = useState<string | null>(null);
   const [wowRunning, setWowRunning] = useState<boolean | null>(null);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
@@ -57,7 +64,9 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
     setStatusesLoading(true);
     setStatusesError(null);
     try {
-      setStatuses(await detectInstallations());
+      const fresh = await detectInstallations();
+      cachedStatuses = fresh;
+      setStatuses(fresh);
     } catch (err) {
       setStatusesError(errorMessage(err));
     } finally {

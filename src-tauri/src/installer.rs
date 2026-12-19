@@ -25,7 +25,110 @@ struct TransactionJournal {
     phase: String,
 }
 
-pub fn game_status(path: &str, flavor: Flavor, installed_version: Option<String>) -> GameStatus {
+/// Name of the version marker written inside the game folder at installation
+/// time (`Interface/aui-updater-version.json`). It is a fallback source for
+/// the installed version: the primary source is the pack's own `.toc` file
+/// (see `read_toc_version`).
+pub const VERSION_MARKER_FILE: &str = "aui-updater-version.json";
+const MAX_INSTALLED_MARKER_SIZE: u64 = 64 * 1024;
+
+/// Relative path of the pack's own version carrier: the atrocityUI installer
+/// addon's .toc file. Since pack release 30.1, its `## Version:` tag is the
+/// release version shown on the official website.
+const PACK_TOC_PATH: &str = "Interface/AddOns/atrocityUI/atrocityUI.toc";
+const MAX_TOC_SIZE: u64 = 256 * 1024;
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InstalledVersionMarker {
+    version: String,
+    flavor: Option<Flavor>,
+}
+
+/// Reads the pack version from the atrocityUI addon's .toc file
+/// (`## Version:` tag). This is the pack's own version, so it also works for
+/// packs installed manually, outside AuiUpdater.
+fn read_toc_version(game_dir: &Path) -> Option<String> {
+    let addon_dir = game_dir.join("Interface").join("AddOns").join("atrocityUI");
+    assert_not_link(&addon_dir).ok()?;
+    let toc_path = game_dir.join(PACK_TOC_PATH);
+    assert_not_link(&toc_path).ok()?;
+    let metadata = fs::metadata(&toc_path).ok()?;
+    if !metadata.is_file() || metadata.len() > MAX_TOC_SIZE {
+        return None;
+    }
+    let content = fs::read_to_string(&toc_path).ok()?;
+    for line in content.lines() {
+        let line = line.trim().trim_start_matches('\u{FEFF}');
+        let Some((tag, value)) = line.split_once(':') else {
+            continue;
+        };
+        if tag.trim().to_ascii_lowercase().replace(' ', "") != "##version" {
+            continue;
+        }
+        let version = value.trim();
+        if version.is_empty()
+            || version.len() > 128
+            || version.chars().any(|character| character.is_control())
+        {
+            return None;
+        }
+        return Some(version.to_string());
+    }
+    None
+}
+
+/// Reads the installed version from the game folder itself.
+///
+/// 1. The pack's own `## Version:` tag in `atrocityUI.toc` (the real pack
+///    version, present even for manually installed packs);
+/// 2. failing that, the marker AuiUpdater writes at installation time.
+///
+/// Returns `None` when neither is present, unreadable, invalid or tagged for
+/// another flavor — in other words: no pack detected.
+pub fn read_installed_version(game_dir: &Path, flavor: Flavor) -> Option<String> {
+    if let Some(version) = read_toc_version(game_dir) {
+        return Some(version);
+    }
+    let marker_path = game_dir.join("Interface").join(VERSION_MARKER_FILE);
+    assert_not_link(&marker_path).ok()?;
+    let metadata = fs::metadata(&marker_path).ok()?;
+    if !metadata.is_file() || metadata.len() > MAX_INSTALLED_MARKER_SIZE {
+        return None;
+    }
+    let bytes = fs::read(&marker_path).ok()?;
+    let marker: InstalledVersionMarker = serde_json::from_slice(&bytes).ok()?;
+    if let Some(marker_flavor) = marker.flavor {
+        if marker_flavor != flavor {
+            return None;
+        }
+    }
+    let version = marker.version.trim();
+    if version.is_empty()
+        || version.len() > 128
+        || version.chars().any(|character| character.is_control())
+    {
+        return None;
+    }
+    Some(version.to_string())
+}
+
+/// Writes the version marker into the staged `Interface` folder, so that it
+/// lands in the game folder atomically with the folder swap and is covered by
+/// the same backup / rollback as the rest of `Interface`.
+fn write_installed_version_marker(staging: &Path, flavor: Flavor, version: &str) -> CoreResult<()> {
+    let interface = staging.join("Interface");
+    fs::create_dir_all(&interface)?;
+    let marker = InstalledVersionMarker {
+        version: version.to_string(),
+        flavor: Some(flavor),
+    };
+    let bytes = serde_json::to_vec_pretty(&marker)?;
+    fs::write(interface.join(VERSION_MARKER_FILE), bytes)?;
+    Ok(())
+}
+
+pub fn game_status(path: &str, flavor: Flavor) -> GameStatus {
     if path.trim().is_empty() {
         return GameStatus {
             flavor,
@@ -33,27 +136,38 @@ pub fn game_status(path: &str, flavor: Flavor, installed_version: Option<String>
             exists: false,
             valid: false,
             message: "Folder not configured.".into(),
-            installed_version,
+            installed_version: None,
         };
     }
 
     let path_buf = PathBuf::from(path);
     match validate_game_dir(&path_buf, flavor) {
-        Ok(canonical) => GameStatus {
-            flavor,
-            path: canonical.to_string_lossy().to_string(),
-            exists: true,
-            valid: true,
-            message: "Valid WoW folder.".into(),
-            installed_version,
-        },
+        Ok(canonical) => {
+            // The installed version is read from the game folder itself
+            // (pack .toc first, AuiUpdater marker as fallback): no version
+            // found means no pack detected.
+            let installed_version = read_installed_version(&canonical, flavor);
+            let message = if installed_version.is_some() {
+                "Valid WoW folder. atrocityUI pack detected."
+            } else {
+                "Valid WoW folder. No atrocityUI pack detected."
+            };
+            GameStatus {
+                flavor,
+                path: canonical.to_string_lossy().to_string(),
+                exists: true,
+                valid: true,
+                message: message.into(),
+                installed_version,
+            }
+        }
         Err(error) => GameStatus {
             flavor,
             path: path.to_string(),
             exists: path_buf.exists(),
             valid: false,
             message: error.to_string(),
-            installed_version,
+            installed_version: None,
         },
     }
 }
@@ -64,7 +178,6 @@ pub fn install_archive(
     game_dir: &Path,
     backup_root: &Path,
     requested_version: Option<String>,
-    previous_version: Option<String>,
 ) -> CoreResult<InstallResult> {
     install_archive_checked(
         archive_path,
@@ -72,7 +185,6 @@ pub fn install_archive(
         game_dir,
         backup_root,
         requested_version,
-        previous_version,
         None,
     )
 }
@@ -83,11 +195,13 @@ pub fn install_archive_checked(
     game_dir: &Path,
     backup_root: &Path,
     requested_version: Option<String>,
-    previous_version: Option<String>,
     expected_sha256: Option<&str>,
 ) -> CoreResult<InstallResult> {
     verify_expected_hash(archive_path, expected_sha256)?;
     let game = validate_game_dir(game_dir, flavor)?;
+    // The previous version is read from the game folder itself (version
+    // marker), so backup metadata reflects what is really installed.
+    let previous_version = read_installed_version(&game, flavor);
     let backup = prepare_backup_root(&game, backup_root)?;
     let mut archive = open_archive(archive_path)?;
     let layout = analyze_archive(&mut archive)?;
@@ -117,6 +231,11 @@ pub fn install_archive_checked(
 
     let operation = (|| -> CoreResult<()> {
         extract_allowed(archive_path, &layout, &staging)?;
+        // The version marker is written into the staged Interface folder so
+        // it is swapped in atomically with the pack and rolled back with it.
+        if let Some(version) = version.as_deref() {
+            write_installed_version_marker(&staging, flavor, version)?;
+        }
         verify_expected_hash(archive_path, expected_sha256)?;
         write_journal(&transaction, "install", flavor, &REPLACED_FOLDERS, "ready")?;
         apply_folders(&game, &staging, &transaction, &REPLACED_FOLDERS)?;
@@ -588,15 +707,7 @@ mod tests {
         let (_temp, game, backups) = fixture();
         let archive = game.parent().unwrap().join("pack.zip");
         pack(&archive, Some(r#"{"version":"2.0.0","flavor":"retail"}"#));
-        let result = install_archive(
-            &archive,
-            Flavor::Retail,
-            &game,
-            &backups,
-            None,
-            Some("1.0.0".into()),
-        )
-        .unwrap();
+        let result = install_archive(&archive, Flavor::Retail, &game, &backups, None).unwrap();
         assert_eq!(result.version.as_deref(), Some("2.0.0"));
         assert!(game.join("Interface/AddOns/New/new.lua").is_file());
         assert!(!game.join("Interface/AddOns/Old/old.lua").exists());
@@ -605,6 +716,82 @@ mod tests {
             b"settings"
         );
         assert_eq!(list_backups(&backups).unwrap().len(), 1);
+
+        // The version marker is written into the game folder and read back.
+        assert_eq!(
+            read_installed_version(&game, Flavor::Retail).as_deref(),
+            Some("2.0.0")
+        );
+        let status = game_status(&game.to_string_lossy(), Flavor::Retail);
+        assert_eq!(status.installed_version.as_deref(), Some("2.0.0"));
+        assert!(status.message.contains("pack detected"));
+    }
+
+    #[test]
+    fn game_status_reads_the_version_from_the_folder_marker() {
+        let (_temp, game, _backups) = fixture();
+        // No marker: the folder is valid but no pack is detected.
+        let status = game_status(&game.to_string_lossy(), Flavor::Retail);
+        assert!(status.valid);
+        assert_eq!(status.installed_version, None);
+        assert!(status.message.contains("No atrocityUI pack detected"));
+
+        fs::write(
+            game.join("Interface").join(VERSION_MARKER_FILE),
+            r#"{"version":"1.4.2","flavor":"retail"}"#,
+        )
+        .unwrap();
+        let status = game_status(&game.to_string_lossy(), Flavor::Retail);
+        assert_eq!(status.installed_version.as_deref(), Some("1.4.2"));
+
+        // A marker tagged for another flavor is ignored.
+        assert_eq!(read_installed_version(&game, Flavor::Forever), None);
+
+        // An invalid marker is ignored as well.
+        fs::write(
+            game.join("Interface").join(VERSION_MARKER_FILE),
+            b"not json",
+        )
+        .unwrap();
+        assert_eq!(read_installed_version(&game, Flavor::Retail), None);
+    }
+
+    #[test]
+    fn game_status_reads_the_pack_version_from_the_toc_file() {
+        let (_temp, game, _backups) = fixture();
+        let addon = game.join("Interface/AddOns/atrocityUI");
+        fs::create_dir_all(&addon).unwrap();
+        fs::write(
+            addon.join("atrocityUI.toc"),
+            "## Interface: 120100\r\n## Author: atrocity\r\n## Version: 31\r\n## Title: atrocityUI\r\n",
+        )
+        .unwrap();
+        // The pack's own .toc version wins over the AuiUpdater marker.
+        fs::write(
+            game.join("Interface").join(VERSION_MARKER_FILE),
+            r#"{"version":"999","flavor":"retail"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            read_installed_version(&game, Flavor::Retail).as_deref(),
+            Some("31")
+        );
+        let status = game_status(&game.to_string_lossy(), Flavor::Retail);
+        assert_eq!(status.installed_version.as_deref(), Some("31"));
+
+        // Without the .toc, the AuiUpdater marker remains the fallback.
+        fs::remove_file(addon.join("atrocityUI.toc")).unwrap();
+        assert_eq!(
+            read_installed_version(&game, Flavor::Retail).as_deref(),
+            Some("999")
+        );
+
+        // Neither .toc nor marker: no pack detected.
+        fs::remove_file(game.join("Interface").join(VERSION_MARKER_FILE)).unwrap();
+        assert_eq!(read_installed_version(&game, Flavor::Retail), None);
+        let status = game_status(&game.to_string_lossy(), Flavor::Retail);
+        assert_eq!(status.installed_version, None);
+        assert!(status.message.contains("No atrocityUI pack detected"));
     }
 
     #[test]
@@ -612,7 +799,7 @@ mod tests {
         let (_temp, game, backups) = fixture();
         let archive = game.parent().unwrap().join("pack.zip");
         pack(&archive, Some(r#"{"version":"2.0.0","flavor":"forever"}"#));
-        assert!(install_archive(&archive, Flavor::Retail, &game, &backups, None, None,).is_err());
+        assert!(install_archive(&archive, Flavor::Retail, &game, &backups, None).is_err());
         assert!(game.join("Interface/AddOns/Old/old.lua").is_file());
         assert!(!backups.exists() || list_backups(&backups).unwrap().is_empty());
     }
@@ -622,21 +809,20 @@ mod tests {
         let (_temp, game, backups) = fixture();
         let archive = game.parent().unwrap().join("pack.zip");
         pack(&archive, None);
-        install_archive(
-            &archive,
-            Flavor::Retail,
-            &game,
-            &backups,
-            Some("2".into()),
-            None,
-        )
-        .unwrap();
+        install_archive(&archive, Flavor::Retail, &game, &backups, Some("2".into())).unwrap();
+        // The installed version comes from the folder marker.
+        assert_eq!(
+            read_installed_version(&game, Flavor::Retail).as_deref(),
+            Some("2")
+        );
         let backup = list_backups(&backups).unwrap().remove(0);
         let restored = restore_backup(&backup.id, &backups, &game, Flavor::Retail).unwrap();
         assert!(restored.message.contains("safety backup"));
         assert!(game.join("Interface/AddOns/Old/old.lua").is_file());
         assert!(!game.join("Interface/AddOns/New/new.lua").exists());
         assert!(list_backups(&backups).unwrap().len() >= 2);
+        // The restored Interface folder predates the marker: no pack detected.
+        assert_eq!(read_installed_version(&game, Flavor::Retail), None);
     }
 
     #[test]
@@ -674,7 +860,6 @@ mod tests {
             &game,
             &backups,
             None,
-            None,
             Some(wrong_hash.as_str()),
         )
         .is_err());
@@ -687,7 +872,6 @@ mod tests {
             Flavor::Retail,
             &game,
             &backups,
-            None,
             None,
             Some(actual_hash.as_str()),
         )

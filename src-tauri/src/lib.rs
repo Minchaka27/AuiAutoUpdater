@@ -8,24 +8,15 @@ pub mod updates;
 
 use crate::error::CoreResult;
 use model::*;
-use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager, State};
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PersistentState {
-    #[serde(default)]
-    versions: HashMap<Flavor, String>,
-}
 
 pub struct AppState {
     config_dir: PathBuf,
     settings: Mutex<Settings>,
-    versions: Mutex<HashMap<Flavor, String>>,
     logs: Mutex<Vec<LogEntry>>,
     download_tracker: Mutex<downloads::DownloadTracker>,
 }
@@ -57,16 +48,9 @@ impl AppState {
             settings.downloads_path = default_downloads_path();
         }
 
-        let state_path = config_dir.join("state.json");
-        let persistent = fs::read(&state_path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<PersistentState>(&bytes).ok())
-            .unwrap_or_default();
-
         Ok(Self {
             config_dir,
             settings: Mutex::new(settings),
-            versions: Mutex::new(persistent.versions),
             logs: Mutex::new(Vec::new()),
             download_tracker: Mutex::new(downloads::DownloadTracker::default()),
         })
@@ -79,38 +63,10 @@ impl AppState {
             .clone()
     }
 
-    fn version(&self, flavor: Flavor) -> Option<String> {
-        self.versions
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .get(&flavor)
-            .cloned()
-    }
-
-    fn set_version(&self, flavor: Flavor, version: Option<String>) -> Result<(), String> {
-        let mut versions = self
-            .versions
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut next = versions.clone();
-        if let Some(version) = version {
-            next.insert(flavor, version);
-        } else {
-            next.remove(&flavor);
-        }
-        let persistent = PersistentState {
-            versions: next.clone(),
-        };
-        let bytes = serde_json::to_vec_pretty(&persistent).map_err(|error| error.to_string())?;
-        fs::write(self.config_dir.join("state.json"), bytes).map_err(|error| error.to_string())?;
-        *versions = next;
-        Ok(())
-    }
-
     fn log(&self, level: &str, message: impl Into<String>) {
         let entry = LogEntry {
             timestamp: chrono::Utc::now().to_rfc3339(),
-            level: level.to_string(),
+            level: level.into(),
             message: message.into(),
         };
         let mut logs = self
@@ -146,65 +102,98 @@ impl AppState {
     }
 }
 
+/// Runs a blocking command body on the blocking thread pool.
+///
+/// Tauri executes synchronous commands on the main thread; every command here
+/// is `async` and delegates its filesystem / process work to this helper so
+/// that a slow operation (ZIP inspection, `tasklist`, folder scan) never
+/// freezes the interface or delays other commands.
+async fn run_blocking<T: Send + 'static>(
+    task: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(task)
+        .await
+        .map_err(|error| format!("Background task failed: {error}"))?
+}
+
 #[tauri::command]
-fn load_settings(state: State<'_, AppState>) -> Result<Settings, String> {
-    Ok(state.settings())
+async fn load_settings(state: State<'_, Arc<AppState>>) -> Result<Settings, String> {
+    let state = state.inner().clone();
+    run_blocking(move || Ok(state.settings())).await
 }
 
 const OFFICIAL_PERKS_URL: &str = "https://atrocity.gg/perks";
 
 #[tauri::command]
-fn open_download_page(state: State<'_, AppState>) -> Result<(), String> {
-    webbrowser::open(OFFICIAL_PERKS_URL)
-        .map_err(|error| format!("Unable to open the browser: {error}"))?;
-    state.log(
-        "info",
-        "Opening the official atrocity.gg/perks page requested.",
-    );
-    Ok(())
+async fn open_download_page(state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    let state = state.inner().clone();
+    run_blocking(move || {
+        webbrowser::open(OFFICIAL_PERKS_URL)
+            .map_err(|error| format!("Unable to open the browser: {error}"))?;
+        state.log(
+            "info",
+            "Opening the official atrocity.gg/perks page requested.",
+        );
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
-fn pending_downloads(state: State<'_, AppState>) -> Result<Vec<DetectedDownload>, String> {
-    Ok(state.pending_downloads())
+async fn pending_downloads(
+    state: State<'_, Arc<AppState>>,
+) -> Result<Vec<DetectedDownload>, String> {
+    let state = state.inner().clone();
+    run_blocking(move || Ok(state.pending_downloads())).await
 }
 
 #[tauri::command]
-fn dismiss_download(path: String, state: State<'_, AppState>) -> Result<(), String> {
+async fn dismiss_download(path: String, state: State<'_, Arc<AppState>>) -> Result<(), String> {
     if path.trim().is_empty() || path.len() > 4096 {
         return Err("The download path to dismiss is invalid.".into());
     }
-    state.dismiss_download(&path);
-    Ok(())
+    let state = state.inner().clone();
+    run_blocking(move || {
+        state.dismiss_download(&path);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
-fn save_settings(mut settings: Settings, state: State<'_, AppState>) -> Result<Settings, String> {
-    settings.normalize();
-    settings.validate()?;
-    if let Some(path) = settings
-        .downloads_path
-        .as_deref()
-        .map(str::trim)
-        .filter(|path| !path.is_empty())
-    {
-        downloads::validate_root(Path::new(path)).map_err(|error| error.to_string())?;
-    }
-    let previous = state.settings();
-    let bytes = serde_json::to_vec_pretty(&settings).map_err(|error| error.to_string())?;
-    apply_launch_on_startup(settings.launch_on_startup)?;
-    if let Err(error) = fs::write(state.config_dir.join("settings.json"), bytes) {
-        let _ = apply_launch_on_startup(previous.launch_on_startup);
-        return Err(error.to_string());
-    }
-    let mut current = state
-        .settings
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    *current = settings.clone();
-    drop(current);
-    state.log("info", "Settings saved.");
-    Ok(settings)
+async fn save_settings(
+    mut settings: Settings,
+    state: State<'_, Arc<AppState>>,
+) -> Result<Settings, String> {
+    let state = state.inner().clone();
+    run_blocking(move || {
+        settings.normalize();
+        settings.validate()?;
+        if let Some(path) = settings
+            .downloads_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|path| !path.is_empty())
+        {
+            downloads::validate_root(Path::new(path)).map_err(|error| error.to_string())?;
+        }
+        let previous = state.settings();
+        let bytes = serde_json::to_vec_pretty(&settings).map_err(|error| error.to_string())?;
+        apply_launch_on_startup(settings.launch_on_startup)?;
+        if let Err(error) = fs::write(state.config_dir.join("settings.json"), bytes) {
+            let _ = apply_launch_on_startup(previous.launch_on_startup);
+            return Err(error.to_string());
+        }
+        let mut current = state
+            .settings
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        *current = settings.clone();
+        drop(current);
+        state.log("info", "Settings saved.");
+        Ok(settings)
+    })
+    .await
 }
 
 #[cfg(windows)]
@@ -243,183 +232,209 @@ fn apply_launch_on_startup(_enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-fn detect_installations(state: State<'_, AppState>) -> Result<Vec<GameStatus>, String> {
-    let settings = state.settings();
-    let mut statuses = Vec::new();
-    for flavor in Flavor::ALL {
-        let configured = settings.path_for(flavor).map(PathBuf::from);
-        let path = configured
-            .map(|path| resolve_flavor_path(path, flavor))
-            .or_else(|| discover_common_install(flavor))
-            .unwrap_or_default();
-        let path_string = path.to_string_lossy().to_string();
-        statuses.push(installer::game_status(
-            &path_string,
-            flavor,
-            state.version(flavor),
-        ));
-    }
-    Ok(statuses)
+/// Resolves the WoW folder of a flavor: configured path first, then common
+/// install locations.
+fn resolve_game_path(settings: &Settings, flavor: Flavor) -> PathBuf {
+    settings
+        .path_for(flavor)
+        .map(PathBuf::from)
+        .map(|path| resolve_flavor_path(path, flavor))
+        .or_else(|| discover_common_install(flavor))
+        .unwrap_or_default()
+}
+
+/// Reads the installed version of each flavor from the WoW folder itself
+/// (version marker written at installation time). A flavor without a marker
+/// is reported as not installed.
+fn installed_versions(settings: &Settings) -> HashMap<Flavor, Option<String>> {
+    Flavor::ALL
+        .into_iter()
+        .map(|flavor| {
+            let path = resolve_game_path(settings, flavor);
+            let version = if path.as_os_str().is_empty() {
+                None
+            } else {
+                installer::read_installed_version(&path, flavor)
+            };
+            (flavor, version)
+        })
+        .collect()
 }
 
 #[tauri::command]
-fn validate_game_folder(
+async fn detect_installations(state: State<'_, Arc<AppState>>) -> Result<Vec<GameStatus>, String> {
+    let state = state.inner().clone();
+    run_blocking(move || {
+        let settings = state.settings();
+        let mut statuses = Vec::new();
+        for flavor in Flavor::ALL {
+            let path = resolve_game_path(&settings, flavor);
+            statuses.push(installer::game_status(&path.to_string_lossy(), flavor));
+        }
+        Ok(statuses)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn validate_game_folder(path: String, flavor: Flavor) -> Result<GameStatus, String> {
+    run_blocking(move || Ok(installer::game_status(&path, flavor))).await
+}
+
+#[tauri::command]
+async fn inspect_archive(
     path: String,
-    flavor: Flavor,
-    state: State<'_, AppState>,
-) -> Result<GameStatus, String> {
-    Ok(installer::game_status(&path, flavor, state.version(flavor)))
-}
-
-#[tauri::command]
-fn inspect_archive(path: String, state: State<'_, AppState>) -> Result<ArchiveInspection, String> {
-    let result = archive::inspect_archive(Path::new(&path)).map_err(|error| error.to_string());
-    match &result {
-        Ok(inspection) => state.log(
-            "info",
-            format!(
-                "Archive inspected: {} ({} files).",
-                inspection.file_name, inspection.file_count
+    state: State<'_, Arc<AppState>>,
+) -> Result<ArchiveInspection, String> {
+    let state = state.inner().clone();
+    run_blocking(move || {
+        let result = archive::inspect_archive(Path::new(&path)).map_err(|error| error.to_string());
+        match &result {
+            Ok(inspection) => state.log(
+                "info",
+                format!(
+                    "Archive inspected: {} ({} files).",
+                    inspection.file_name, inspection.file_count
+                ),
             ),
-        ),
-        Err(error) => state.log("error", format!("ZIP inspection refused: {error}")),
-    }
-    result
+            Err(error) => state.log("error", format!("ZIP inspection refused: {error}")),
+        }
+        result
+    })
+    .await
 }
 
 #[tauri::command]
-fn install_archive(
+async fn install_archive(
     archive_path: String,
     flavor: Flavor,
     game_dir: String,
     backup_root: String,
     version: Option<String>,
     expected_sha256: Option<String>,
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
 ) -> Result<InstallResult, String> {
-    ensure_wow_closed()?;
-    let settings = state.settings();
-    let game_dir = if game_dir.trim().is_empty() {
-        settings.path_for(flavor).unwrap_or_default().to_string()
-    } else {
-        game_dir
-    };
-    let backup_root = if backup_root.trim().is_empty() {
-        settings.backup_root.clone()
-    } else {
-        backup_root
-    };
-    let previous_version = state.version(flavor);
-    state.log(
-        "info",
-        format!("Installation requested for {}: {}", flavor, archive_path),
-    );
-    let mut result = installer::install_archive_checked(
-        Path::new(&archive_path),
-        flavor,
-        Path::new(&game_dir),
-        Path::new(&backup_root),
-        version,
-        previous_version,
-        expected_sha256.as_deref(),
-    )
-    .map_err(|error| {
-        state.log("error", format!("Installation {flavor} failed: {error}"));
-        error.to_string()
-    })?;
+    let state = state.inner().clone();
+    run_blocking(move || {
+        ensure_wow_closed()?;
+        let settings = state.settings();
+        let game_dir = if game_dir.trim().is_empty() {
+            settings.path_for(flavor).unwrap_or_default().to_string()
+        } else {
+            game_dir
+        };
+        let backup_root = if backup_root.trim().is_empty() {
+            settings.backup_root.clone()
+        } else {
+            backup_root
+        };
+        state.log(
+            "info",
+            format!("Installation requested for {}: {}", flavor, archive_path),
+        );
+        let mut result = installer::install_archive_checked(
+            Path::new(&archive_path),
+            flavor,
+            Path::new(&game_dir),
+            Path::new(&backup_root),
+            version,
+            expected_sha256.as_deref(),
+        )
+        .map_err(|error| {
+            state.log("error", format!("Installation {flavor} failed: {error}"));
+            error.to_string()
+        })?;
 
-    if let Err(error) = state.set_version(flavor, result.version.clone()) {
-        result.warnings.push(format!(
-            "Files are installed, but the local version could not be saved: {error}"
-        ));
-        state.log("warning", format!("Version state not saved: {error}"));
-    }
-    if let Err(error) =
-        installer::prune_backups(Path::new(&backup_root), settings.retain_backups, flavor)
-    {
-        result
-            .warnings
-            .push(format!("Backup cleanup failed: {error}"));
-        state.log("warning", format!("Backup cleanup failed: {error}"));
-    }
-    state.log(
-        "info",
-        format!("Installation {} completed: {}", flavor, result.message),
-    );
-    Ok(result)
+        if let Err(error) =
+            installer::prune_backups(Path::new(&backup_root), settings.retain_backups, flavor)
+        {
+            result
+                .warnings
+                .push(format!("Backup cleanup failed: {error}"));
+            state.log("warning", format!("Backup cleanup failed: {error}"));
+        }
+        state.log(
+            "info",
+            format!("Installation {} completed: {}", flavor, result.message),
+        );
+        Ok(result)
+    })
+    .await
 }
 
 #[tauri::command]
-fn list_backups(
+async fn list_backups(
     backup_root: String,
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<BackupEntry>, String> {
-    let settings = state.settings();
-    let root = if backup_root.trim().is_empty() {
-        settings.backup_root
-    } else {
-        backup_root
-    };
-    installer::list_backups(Path::new(&root)).map_err(|error| error.to_string())
+    let state = state.inner().clone();
+    run_blocking(move || {
+        let settings = state.settings();
+        let root = if backup_root.trim().is_empty() {
+            settings.backup_root
+        } else {
+            backup_root
+        };
+        installer::list_backups(Path::new(&root)).map_err(|error| error.to_string())
+    })
+    .await
 }
 
 #[tauri::command]
-fn restore_backup(
+async fn restore_backup(
     backup_id: String,
     backup_root: String,
     game_dir: String,
     flavor: Flavor,
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
 ) -> Result<RestoreResult, String> {
-    ensure_wow_closed()?;
-    let settings = state.settings();
-    let root = if backup_root.trim().is_empty() {
-        settings.backup_root.clone()
-    } else {
-        backup_root
-    };
-    let game_dir = if game_dir.trim().is_empty() {
-        settings.path_for(flavor).unwrap_or_default().to_string()
-    } else {
-        game_dir
-    };
-    let backup_version = installer::list_backups(Path::new(&root))
-        .map_err(|error| error.to_string())?
-        .into_iter()
-        .find(|backup| backup.id == backup_id)
-        .and_then(|backup| backup.version);
-    let mut result =
-        installer::restore_backup(&backup_id, Path::new(&root), Path::new(&game_dir), flavor)
-            .map_err(|error| {
+    let state = state.inner().clone();
+    run_blocking(move || {
+        ensure_wow_closed()?;
+        let settings = state.settings();
+        let root = if backup_root.trim().is_empty() {
+            settings.backup_root.clone()
+        } else {
+            backup_root
+        };
+        let game_dir = if game_dir.trim().is_empty() {
+            settings.path_for(flavor).unwrap_or_default().to_string()
+        } else {
+            game_dir
+        };
+        // The restored Interface folder carries its own version marker, so
+        // the installed version automatically reflects the restored state.
+        let result =
+            installer::restore_backup(&backup_id, Path::new(&root), Path::new(&game_dir), flavor)
+                .map_err(|error| {
                 state.log("error", format!("Restore {flavor} failed: {error}"));
                 error.to_string()
             })?;
-    if let Err(error) = state.set_version(flavor, backup_version) {
-        result
-            .message
-            .push_str(&format!(" The local version could not be updated: {error}"));
-        state.log("warning", format!("Version state not saved: {error}"));
-    }
-    state.log(
-        "info",
-        format!("Restore {} completed: {}", flavor, result.message),
-    );
-    Ok(result)
+        state.log(
+            "info",
+            format!("Restore {} completed: {}", flavor, result.message),
+        );
+        Ok(result)
+    })
+    .await
 }
 
 #[tauri::command]
-fn read_logs(state: State<'_, AppState>) -> Result<Vec<LogEntry>, String> {
-    Ok(state.logs())
+async fn read_logs(state: State<'_, Arc<AppState>>) -> Result<Vec<LogEntry>, String> {
+    let state = state.inner().clone();
+    run_blocking(move || Ok(state.logs())).await
 }
 
 #[tauri::command]
 async fn check_for_updates(
     manifest_url: String,
     app: AppHandle,
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
 ) -> Result<UpdateCheckResult, String> {
     let notifications_enabled = state.settings().notifications_enabled;
+    let settings = state.settings();
+    // Current versions are read from the WoW folders themselves.
+    let versions = run_blocking(move || Ok(installed_versions(&settings))).await?;
     let result = updates::check_for_updates(&manifest_url)
         .await
         .map_err(|error| error.to_string())?;
@@ -427,7 +442,11 @@ async fn check_for_updates(
         .releases
         .iter()
         .filter(|release| {
-            let current = state.version(release.flavor).unwrap_or_default();
+            let current = versions
+                .get(&release.flavor)
+                .cloned()
+                .flatten()
+                .unwrap_or_default();
             updates::is_newer_version(&release.version, &current)
         })
         .collect::<Vec<_>>();
@@ -462,8 +481,8 @@ fn send_notification(app: &AppHandle, title: &str, body: &str) {
 fn send_notification(_app: &AppHandle, _title: &str, _body: &str) {}
 
 #[tauri::command]
-fn is_wow_running() -> Result<bool, String> {
-    wow_running()
+async fn is_wow_running() -> Result<bool, String> {
+    run_blocking(wow_running).await
 }
 
 fn ensure_wow_closed() -> Result<(), String> {
@@ -540,38 +559,50 @@ fn start_download_watcher(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut last_error: Option<String> = None;
         loop {
-            let settings = app.state::<AppState>().settings();
+            let settings = app.state::<Arc<AppState>>().settings();
             let root = settings.downloads_path.clone();
             let scan_result = (|| -> CoreResult<Vec<DetectedDownload>> {
-                let state = app.state::<AppState>();
-                let mut tracker = state
-                    .download_tracker
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                let items = tracker.scan(root.as_deref().map(Path::new), chrono::Utc::now())?;
+                let state = app.state::<Arc<AppState>>();
+                // The tracker lock is only held for the directory scan.
+                // ZIP inspection runs outside the lock: inspecting a large
+                // pack can take seconds and must not block the
+                // `pending_downloads` command polled by the frontend.
+                let items = {
+                    let mut tracker = state
+                        .download_tracker
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    tracker.scan(root.as_deref().map(Path::new), chrono::Utc::now())?
+                };
                 let mut valid = Vec::new();
+                let mut rejected: Vec<(String, String)> = Vec::new();
                 for item in items {
                     match archive::inspect_archive(Path::new(&item.path)) {
                         Ok(inspection) if inspection.has_interface && inspection.has_fonts => {
                             valid.push(item);
                         }
-                        Ok(_) => {
-                            tracker.dismiss(&item.path);
-                            state.log(
-                                "warning",
-                                format!("ZIP ignored, pack structure missing: {}", item.file_name),
-                            );
+                        Ok(_) => rejected.push((
+                            item.path.clone(),
+                            format!("ZIP ignored, pack structure missing: {}", item.file_name),
+                        )),
+                        Err(error) => rejected.push((
+                            item.path.clone(),
+                            format!("ZIP ignored after inspection: {}: {error}", item.file_name),
+                        )),
+                    }
+                }
+                if !rejected.is_empty() {
+                    {
+                        let mut tracker = state
+                            .download_tracker
+                            .lock()
+                            .unwrap_or_else(|poisoned| poisoned.into_inner());
+                        for (path, _) in &rejected {
+                            tracker.dismiss(path);
                         }
-                        Err(error) => {
-                            tracker.dismiss(&item.path);
-                            state.log(
-                                "warning",
-                                format!(
-                                    "ZIP ignored after inspection: {}: {error}",
-                                    item.file_name
-                                ),
-                            );
-                        }
+                    }
+                    for (_, message) in rejected {
+                        state.log("warning", message);
                     }
                 }
                 Ok(valid)
@@ -580,7 +611,7 @@ fn start_download_watcher(app: AppHandle) {
             match scan_result {
                 Ok(items) => {
                     last_error = None;
-                    let state = app.state::<AppState>();
+                    let state = app.state::<Arc<AppState>>();
                     for item in items {
                         state.log(
                             "info",
@@ -601,7 +632,7 @@ fn start_download_watcher(app: AppHandle) {
                 Err(error) => {
                     let message = error.to_string();
                     if last_error.as_deref() != Some(message.as_str()) {
-                        app.state::<AppState>()
+                        app.state::<Arc<AppState>>()
                             .log("warning", format!("Downloads monitoring failed: {message}"));
                         last_error = Some(message);
                     }
@@ -624,15 +655,7 @@ fn start_update_scheduler(app: AppHandle) {
 
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(60)).await;
-            let (settings, versions) = {
-                let state = app.state::<AppState>();
-                let settings = state.settings();
-                let versions = Flavor::ALL
-                    .into_iter()
-                    .map(|flavor| (flavor, state.version(flavor)))
-                    .collect::<HashMap<_, _>>();
-                (settings, versions)
-            };
+            let settings = app.state::<Arc<AppState>>().settings();
             let Some(url) = settings
                 .manifest_url
                 .clone()
@@ -662,10 +685,25 @@ fn start_update_scheduler(app: AppHandle) {
             last_check = Some(std::time::Instant::now());
             last_url = Some(url.clone());
             last_interval = interval;
+
+            // Installed versions are read from the WoW folders themselves
+            // (version marker), never from a local cache.
+            let versions = {
+                let settings = settings.clone();
+                match run_blocking(move || Ok(installed_versions(&settings))).await {
+                    Ok(versions) => versions,
+                    Err(error) => {
+                        app.state::<Arc<AppState>>()
+                            .log("warning", format!("Periodic version read failed: {error}"));
+                        continue;
+                    }
+                }
+            };
+
             match updates::check_for_updates(&url).await {
                 Ok(result) => {
                     let release_count = result.releases.len();
-                    let state = app.state::<AppState>();
+                    let state = app.state::<Arc<AppState>>();
                     for release in result.releases {
                         let current = versions
                             .get(&release.flavor)
@@ -696,7 +734,7 @@ fn start_update_scheduler(app: AppHandle) {
                     );
                 }
                 Err(error) => {
-                    app.state::<AppState>()
+                    app.state::<Arc<AppState>>()
                         .log("warning", format!("Periodic check failed: {error}"));
                 }
             }
@@ -742,7 +780,9 @@ pub fn run() {
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
             let state = AppState::new(config_dir)?;
-            app.manage(state);
+            // Shared behind an Arc so async commands can move a cheap clone
+            // onto the blocking thread pool.
+            app.manage(Arc::new(state));
             start_download_watcher(app.handle().clone());
             start_update_scheduler(app.handle().clone());
             #[cfg(desktop)]
@@ -805,7 +845,7 @@ mod tests {
     fn download_commands_work_through_ipc() {
         let temp = tempfile::tempdir().unwrap();
         let app = tauri::test::mock_builder()
-            .manage(AppState::new(temp.path().to_path_buf()).unwrap())
+            .manage(Arc::new(AppState::new(temp.path().to_path_buf()).unwrap()))
             .invoke_handler(tauri::generate_handler![
                 dismiss_download,
                 inspect_archive,
