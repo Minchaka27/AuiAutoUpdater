@@ -161,7 +161,7 @@ export function BackupsView({ settings, settingsLoading, onNavigate }: BackupsVi
                     <th>{t('backups.colId')}</th>
                     <th>{t('backups.colCreatedAt')}</th>
                     <th>{t('common.version')}</th>
-                    <th>{t('common.size')}</th>
+                    <th className="cell-number">{t('common.size')}</th>
                     <th>{t('backups.colOriginFolder')}</th>
                     <th aria-label={t('common.actions')} />
                   </tr>
@@ -174,13 +174,13 @@ export function BackupsView({ settings, settingsLoading, onNavigate }: BackupsVi
                           {FLAVOR_LABELS[backup.flavor]}
                         </Badge>
                       </td>
-                      <td className="mono" title={backup.id}>
+                      <td className="mono cell-nowrap" title={backup.id}>
                         {truncateMiddle(backup.id, 20)}
                       </td>
-                      <td>{formatDateTime(backup.createdAt, locale)}</td>
-                      <td>{backup.version ?? '—'}</td>
-                      <td>{formatBytes(backup.sizeBytes, locale)}</td>
-                      <td className="mono truncate" title={backup.gameDir}>
+                      <td className="cell-nowrap">{formatDateTime(backup.createdAt, locale)}</td>
+                      <td className="mono cell-nowrap">{backup.version ?? '—'}</td>
+                      <td className="cell-number">{formatBytes(backup.sizeBytes, locale)}</td>
+                      <td className="mono truncate cell-path" title={backup.gameDir}>
                         {backup.gameDir}
                       </td>
                       <td className="cell-actions">

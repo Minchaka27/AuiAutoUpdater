@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import {
-  CircleCheck,
   CircleHelp,
   Copy,
   ExternalLink,
@@ -8,7 +7,6 @@ import {
   Infinity as InfinityIcon,
   RefreshCw,
   Settings as SettingsIcon,
-  TriangleAlert,
 } from 'lucide-react';
 import type { Flavor, GameStatus, Settings, UpdateCheckResult, ViewId } from '../types';
 import { FLAVOR_LABELS, OFFICIAL_CHANGELOG_URL } from '../types';
@@ -24,7 +22,14 @@ import { findAvailableUpdates } from '../lib/versions';
 import { useI18n } from '../i18n';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
-import { Badge, Card, ErrorBanner, PageHeader, SkeletonLines } from '../components/ui';
+import {
+  Badge,
+  Card,
+  CommandKeycap,
+  ErrorBanner,
+  PageHeader,
+  SkeletonLines,
+} from '../components/ui';
 import { useToast } from '../components/Toast';
 
 type IconComponent = ComponentType<{ size?: number | string; className?: string }>;
@@ -57,12 +62,29 @@ let cachedUpdateCheck: { sourceUrl: string; result: UpdateCheckResult } | null =
 
 function StatusBadge({ status, loading }: { status: GameStatus | undefined; loading: boolean }) {
   const { t } = useI18n();
-  if (loading && !status) return <Badge variant="neutral">{t('dashboard.statusAnalyzing')}</Badge>;
-  if (!status) return <Badge variant="neutral">{t('common.unknown')}</Badge>;
-  if (!status.path) return <Badge variant="neutral">{t('common.notConfigured')}</Badge>;
-  if (!status.exists) return <Badge variant="danger">{t('dashboard.statusFolderNotFound')}</Badge>;
-  if (!status.valid) return <Badge variant="warning">{t('dashboard.statusInvalidInstall')}</Badge>;
-  return <Badge variant="success">{t('dashboard.statusOperational')}</Badge>;
+  let label = t('common.unknown');
+  let tone = 'neutral';
+
+  if (loading && !status) label = t('dashboard.statusAnalyzing');
+  else if (!status) label = t('common.unknown');
+  else if (!status.path) label = t('common.notConfigured');
+  else if (!status.exists) {
+    label = t('dashboard.statusFolderNotFound');
+    tone = 'danger';
+  } else if (!status.valid) {
+    label = t('dashboard.statusInvalidInstall');
+    tone = 'warning';
+  } else {
+    label = t('dashboard.statusOperational');
+    tone = 'success';
+  }
+
+  return (
+    <span className={`status-indicator status-${tone}`}>
+      <span className="status-dot" aria-hidden="true" />
+      {label}
+    </span>
+  );
 }
 
 export function DashboardView({ settings, settingsLoading, onNavigate }: DashboardViewProps) {
@@ -208,27 +230,35 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
   };
 
   return (
-    <div className="stack">
+    <div className="stack dashboard-stack">
       <PageHeader
-        title={t('sidebar.dashboard')}
+        title={t('dashboard.title')}
         subtitle={t('dashboard.subtitle')}
         actions={
           <>
             {wowRunning === true ? (
-              <Badge variant="warning" title={t('dashboard.wowRunningHint')}>
-                <TriangleAlert size={12} /> {t('dashboard.wowRunning')}
-              </Badge>
+              <span
+                className="status-indicator status-warning"
+                title={t('dashboard.wowRunningHint')}
+              >
+                <span className="status-dot" aria-hidden="true" />
+                {t('dashboard.wowRunning')}
+              </span>
             ) : wowRunning === false ? (
-              <Badge variant="success">
-                <CircleCheck size={12} /> {t('dashboard.wowClosed')}
-              </Badge>
+              <span className="status-indicator status-success">
+                <span className="status-dot" aria-hidden="true" />
+                {t('dashboard.wowClosed')}
+              </span>
             ) : (
-              <Badge variant="neutral">{t('dashboard.wowUnknown')}</Badge>
+              <span className="status-indicator status-neutral">
+                <span className="status-dot" aria-hidden="true" />
+                {t('dashboard.wowUnknown')}
+              </span>
             )}
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
-              icon={<RefreshCw size={15} />}
+              icon={<RefreshCw size={16} />}
               loading={statusesLoading}
               onClick={() => {
                 void refreshStatuses();
@@ -263,7 +293,7 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
                 </div>
                 <div className="flavor-title">
                   <h2>{FLAVOR_LABELS[flavor]}</h2>
-                  <span className="flavor-sub">
+                  <span className="flavor-sub mono">
                     {flavor === 'retail' ? t('dashboard.packRetail') : t('dashboard.packForever')}
                   </span>
                 </div>
@@ -272,24 +302,41 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
               {statusesLoading && !status ? (
                 <SkeletonLines count={3} />
               ) : (
-                <dl className="detail-list">
-                  <dt>{t('common.path')}</dt>
-                  <dd className="mono truncate" title={path || undefined}>
-                    {path || '—'}
-                  </dd>
-                  <dt>{t('dashboard.installedVersion')}</dt>
-                  <dd>{status?.installedVersion ?? '—'}</dd>
-                  <dt>{t('dashboard.state')}</dt>
-                  <dd className="muted">
-                    {status?.message ??
-                      (settingsLoading
-                        ? t('dashboard.loadingSettings')
-                        : t('dashboard.noDetectionData'))}
-                  </dd>
-                </dl>
+                <div className="flavor-summary">
+                  <div className="flavor-version-block">
+                    <span className="flavor-version mono">{status?.installedVersion ?? '—'}</span>
+                    <span className="flavor-version-label">{t('dashboard.installedVersion')}</span>
+                  </div>
+                  <dl className="detail-list flavor-detail-list">
+                    <dt>{t('common.path')}</dt>
+                    <dd className="mono truncate" title={path || undefined}>
+                      {path || '—'}
+                    </dd>
+                    <dt>{t('dashboard.state')}</dt>
+                    <dd className="muted">
+                      {status?.message ??
+                        (settingsLoading
+                          ? t('dashboard.loadingSettings')
+                          : t('dashboard.noDetectionData'))}
+                    </dd>
+                  </dl>
+                </div>
               )}
+              <div className="flavor-route">
+                <span className="mono">ZIP</span>
+                <span className="route-arrow" aria-hidden="true">
+                  →
+                </span>
+                <span className="flavor-route-target">
+                  {t('game.interfaceFolder')} + {t('game.fonts')}
+                </span>
+                <span className="route-arrow" aria-hidden="true">
+                  →
+                </span>
+                <CommandKeycap />
+              </div>
               <div className="card-actions">
-                <Button variant="primary" size="sm" onClick={() => onNavigate(flavor)}>
+                <Button variant="secondary" size="sm" onClick={() => onNavigate(flavor)}>
                   {t('dashboard.manageInstall')}
                 </Button>
               </div>
@@ -314,9 +361,9 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
               </Button>
             )}
             <Button
-              variant="primary"
+              variant={hasAvailableUpdate ? 'primary' : 'secondary'}
               size="sm"
-              icon={<ExternalLink size={15} />}
+              icon={<ExternalLink size={16} />}
               disabled={!hasAvailableUpdate}
               title={hasAvailableUpdate ? undefined : t('dashboard.noUpdateHint')}
               onClick={() => void openPerks()}
@@ -464,7 +511,7 @@ export function DashboardView({ settings, settingsLoading, onNavigate }: Dashboa
               {t('dashboard.step2c')}
             </li>
             <li>
-              {t('dashboard.step3a')} <span className="mono">/aui</span> {t('dashboard.step3b')}
+              {t('dashboard.step3a')} <CommandKeycap /> {t('dashboard.step3b')}
             </li>
           </ol>
         </section>

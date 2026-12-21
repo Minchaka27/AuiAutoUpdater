@@ -48,9 +48,14 @@ export function Badge({
   );
 }
 
-export function Spinner({ size = 18 }: { size?: number }) {
+export function Spinner({ size = 16 }: { size?: number }) {
   const { t } = useI18n();
   return <LoaderCircle className="spin" size={size} aria-label={t('common.loading')} />;
+}
+
+/** The in-game command that finalizes an atrocityUI installation. */
+export function CommandKeycap() {
+  return <kbd className="command-keycap">/aui</kbd>;
 }
 
 /** Persistent banner, with Retry / Dismiss actions. */

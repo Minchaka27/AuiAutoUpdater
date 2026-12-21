@@ -36,7 +36,7 @@ import { errorMessage, formatBytes } from '../lib/format';
 import { useI18n } from '../i18n';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Badge, Card, ErrorBanner, Field, PageHeader } from '../components/ui';
+import { Badge, Card, CommandKeycap, ErrorBanner, Field, PageHeader } from '../components/ui';
 import { useToast } from '../components/Toast';
 
 interface GameViewProps {
@@ -301,7 +301,10 @@ export function GameView({
 
   return (
     <div className="stack">
-      <PageHeader title={label} subtitle={t('game.subtitle', { flavor: label })} />
+      <PageHeader
+        title={t('game.title', { flavor: label })}
+        subtitle={t('game.subtitle', { flavor: label })}
+      />
 
       <div className="callout callout-info">
         <Info size={18} />
@@ -311,8 +314,8 @@ export function GameView({
             {t('game.officialSourceBody', { flavor: label })}
           </p>
           <p>
-            <strong>{t('game.finalizeTitle')}</strong> {t('game.finalizeBodyA')}{' '}
-            <span className="mono">/aui</span> {t('game.finalizeBodyB')}
+            <strong>{t('game.finalizeTitle')}</strong> {t('game.finalizeBodyA')} <CommandKeycap />{' '}
+            {t('game.finalizeBodyB')}
           </p>
           <div className="card-actions">
             <Button
@@ -327,7 +330,7 @@ export function GameView({
         </div>
       </div>
 
-      <Card>
+      <Card className="game-step">
         <div className="step-header">
           <span className="step-number">1</span>
           <h2 className="card-title">{t('game.step1Title')}</h2>
@@ -406,7 +409,7 @@ export function GameView({
         )}
       </Card>
 
-      <Card>
+      <Card className="game-step">
         <div className="step-header">
           <span className="step-number">2</span>
           <h2 className="card-title">{t('game.step2Title')}</h2>
@@ -454,22 +457,27 @@ export function GameView({
         )}
         {inspection && (
           <div className="inspection-panel">
-            <dl className="detail-list">
-              <dt>{t('common.file')}</dt>
-              <dd className="mono">{inspection.fileName}</dd>
-              <dt>{t('common.size')}</dt>
-              <dd>
-                {formatBytes(inspection.sizeBytes, locale)}{' '}
+            <div className="manifest-header">
+              <span className="manifest-icon">
+                <FileArchive size={16} />
+              </span>
+              <div className="manifest-file">
+                <strong className="mono">{inspection.fileName}</strong>
                 <span className="muted">
+                  {formatBytes(inspection.sizeBytes, locale)} ·{' '}
                   {t('game.filesCount', { count: inspection.fileCount })}
                 </span>
-              </dd>
+              </div>
+              <div className="manifest-version-block">
+                <span className="manifest-version-label">{t('game.detectedVersion')}</span>
+                <span className="manifest-version mono">{inspection.version ?? '—'}</span>
+              </div>
+            </div>
+            <dl className="detail-list manifest-list">
               <dt>SHA-256</dt>
               <dd className="mono truncate" title={inspection.sha256}>
                 {inspection.sha256}
               </dd>
-              <dt>{t('game.detectedVersion')}</dt>
-              <dd>{inspection.version ?? '—'}</dd>
               <dt>{t('game.interfaceFolder')}</dt>
               <dd>
                 {inspection.hasInterface ? (
@@ -491,7 +499,7 @@ export function GameView({
               <ul className="warning-list">
                 {inspection.warnings.map((warning, index) => (
                   <li key={index}>
-                    <TriangleAlert size={15} />
+                    <TriangleAlert size={16} />
                     <span>{warning}</span>
                   </li>
                 ))}
@@ -501,14 +509,14 @@ export function GameView({
         )}
       </Card>
 
-      <Card>
+      <Card className="game-step">
         <div className="step-header">
           <span className="step-number">3</span>
           <h2 className="card-title">{t('game.step3Title')}</h2>
         </div>
         <Field label={t('game.versionOptional')} hint={t('game.versionHint')}>
           <input
-            className="input mono"
+            className="input mono version-input"
             type="text"
             value={version}
             placeholder="e.g. 1.4.2"
@@ -518,7 +526,7 @@ export function GameView({
             }}
           />
         </Field>
-        <dl className="detail-list">
+        <dl className="detail-list install-summary">
           <dt>{t('game.gameFolder')}</dt>
           <dd className="mono truncate" title={gameDir || undefined}>
             {gameDir || '—'}
@@ -543,7 +551,9 @@ export function GameView({
           </div>
         )}
         {missing.length > 0 && (
-          <p className="muted">{t('game.missingPrefix', { items: missing.join(', ') })}</p>
+          <p className="muted install-missing">
+            {t('game.missingPrefix', { items: missing.join(', ') })}
+          </p>
         )}
         <div className="card-actions">
           <Button
@@ -585,7 +595,7 @@ export function GameView({
               </ul>
             )}
             <p className="muted">
-              {t('game.finalizeHintA')} <span className="mono">/aui</span> {t('game.finalizeHintB')}
+              {t('game.finalizeHintA')} <CommandKeycap /> {t('game.finalizeHintB')}
             </p>
           </div>
         )}

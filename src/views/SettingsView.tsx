@@ -226,175 +226,177 @@ export function SettingsView({ settings, loading, error, onSaved, onReload }: Se
         />
       )}
 
-      <Card>
-        <h2 className="card-title">{t('settings.folders')}</h2>
-        <Field label={t('settings.retailFolderLabel')} hint={t('settings.retailFolderHint')}>
-          <div className="input-row">
-            <input
-              className="input mono"
-              type="text"
-              value={form.retailPath}
-              placeholder="C:\Program Files (x86)\World of Warcraft\_retail_"
-              onChange={(event) => set('retailPath', event.target.value)}
-            />
+      <div className="settings-grid">
+        <Card className="settings-folders">
+          <h2 className="card-title">{t('settings.folders')}</h2>
+          <Field label={t('settings.retailFolderLabel')} hint={t('settings.retailFolderHint')}>
+            <div className="input-row">
+              <input
+                className="input mono"
+                type="text"
+                value={form.retailPath}
+                placeholder="C:\Program Files (x86)\World of Warcraft\_retail_"
+                onChange={(event) => set('retailPath', event.target.value)}
+              />
 
-            <Button
-              variant="secondary"
-              icon={<FolderOpen size={16} />}
-              onClick={() => void browse('retailPath', t('settings.browseRetailTitle'))}
-            >
-              {t('common.browse')}
-            </Button>
-          </div>
-        </Field>
-        <Field label={t('settings.foreverFolderLabel')} hint={t('settings.foreverFolderHint')}>
-          <div className="input-row">
-            <input
-              className="input mono"
-              type="text"
-              value={form.foreverPath}
-              placeholder="C:\Games\World of Warcraft Forever"
-              onChange={(event) => set('foreverPath', event.target.value)}
-            />
+              <Button
+                variant="secondary"
+                icon={<FolderOpen size={16} />}
+                onClick={() => void browse('retailPath', t('settings.browseRetailTitle'))}
+              >
+                {t('common.browse')}
+              </Button>
+            </div>
+          </Field>
+          <Field label={t('settings.foreverFolderLabel')} hint={t('settings.foreverFolderHint')}>
+            <div className="input-row">
+              <input
+                className="input mono"
+                type="text"
+                value={form.foreverPath}
+                placeholder="C:\Games\World of Warcraft Forever"
+                onChange={(event) => set('foreverPath', event.target.value)}
+              />
 
-            <Button
-              variant="secondary"
-              icon={<FolderOpen size={16} />}
-              onClick={() => void browse('foreverPath', t('settings.browseForeverTitle'))}
-            >
-              {t('common.browse')}
-            </Button>
-          </div>
-        </Field>
-        <Field label={t('settings.backupRootLabel')} hint={t('settings.backupRootHint')}>
-          <div className="input-row">
-            <input
-              className="input mono"
-              type="text"
-              value={form.backupRoot}
-              placeholder="C:\AuiUpdater\Backups"
-              onChange={(event) => set('backupRoot', event.target.value)}
-            />
+              <Button
+                variant="secondary"
+                icon={<FolderOpen size={16} />}
+                onClick={() => void browse('foreverPath', t('settings.browseForeverTitle'))}
+              >
+                {t('common.browse')}
+              </Button>
+            </div>
+          </Field>
+          <Field label={t('settings.backupRootLabel')} hint={t('settings.backupRootHint')}>
+            <div className="input-row">
+              <input
+                className="input mono"
+                type="text"
+                value={form.backupRoot}
+                placeholder="C:\AuiUpdater\Backups"
+                onChange={(event) => set('backupRoot', event.target.value)}
+              />
 
-            <Button
-              variant="secondary"
-              icon={<FolderOpen size={16} />}
-              onClick={() => void browse('backupRoot', t('settings.browseBackupTitle'))}
-            >
-              {t('common.browse')}
-            </Button>
-          </div>
-        </Field>
-        <Field label={t('settings.downloadsLabel')} hint={t('settings.downloadsHint')}>
-          <div className="input-row">
-            <input
-              className="input mono"
-              type="text"
-              value={form.downloadsPath}
-              placeholder="C:\Users\you\Downloads"
-              onChange={(event) => set('downloadsPath', event.target.value)}
-            />
+              <Button
+                variant="secondary"
+                icon={<FolderOpen size={16} />}
+                onClick={() => void browse('backupRoot', t('settings.browseBackupTitle'))}
+              >
+                {t('common.browse')}
+              </Button>
+            </div>
+          </Field>
+          <Field label={t('settings.downloadsLabel')} hint={t('settings.downloadsHint')}>
+            <div className="input-row">
+              <input
+                className="input mono"
+                type="text"
+                value={form.downloadsPath}
+                placeholder="C:\Users\you\Downloads"
+                onChange={(event) => set('downloadsPath', event.target.value)}
+              />
 
-            <Button
-              variant="secondary"
-              icon={<FolderOpen size={16} />}
-              onClick={() => void browse('downloadsPath', t('settings.browseDownloadsTitle'))}
-            >
-              {t('common.browse')}
-            </Button>
-          </div>
-        </Field>
-      </Card>
+              <Button
+                variant="secondary"
+                icon={<FolderOpen size={16} />}
+                onClick={() => void browse('downloadsPath', t('settings.browseDownloadsTitle'))}
+              >
+                {t('common.browse')}
+              </Button>
+            </div>
+          </Field>
+        </Card>
 
-      <Card>
-        <h2 className="card-title">{t('common.updates')}</h2>
-        <Field
-          label={t('settings.sourceLabel')}
-          hint={t('settings.sourceHint')}
-          error={errors.manifestUrl}
-        >
-          <input
-            className="input mono"
-            type="text"
-            value={form.manifestUrl}
-            placeholder={OFFICIAL_CHANGELOG_URL}
-            onChange={(event) => set('manifestUrl', event.target.value)}
-          />
-        </Field>
-        <Field
-          label={t('settings.intervalLabel')}
-          hint={t('settings.intervalHint')}
-          error={errors.checkIntervalMinutes}
-        >
-          <input
-            className="input"
-            type="number"
-            min={0}
-            step={1}
-            value={form.checkIntervalMinutes}
-            onChange={(event) => set('checkIntervalMinutes', event.target.value)}
-          />
-        </Field>
-      </Card>
-
-      <Card>
-        <h2 className="card-title">{t('settings.preferences')}</h2>
-        <Field label={t('settings.languageLabel')} hint={t('settings.languageHint')}>
-          <select
-            className="input"
-            value={localePref}
-            onChange={(event) => {
-              const value = event.target.value as Locale | 'auto';
-              setLocalePref(value);
-              setLocale(value);
-            }}
+        <Card>
+          <h2 className="card-title">{t('common.updates')}</h2>
+          <Field
+            label={t('settings.sourceLabel')}
+            hint={t('settings.sourceHint')}
+            error={errors.manifestUrl}
           >
-            <option value="auto">{t('settings.languageAuto')}</option>
-            <option value="en">English</option>
-            <option value="fr">Français</option>
-          </select>
-        </Field>
-        <Toggle
-          label={t('settings.notificationsLabel')}
-          description={t('settings.notificationsDesc')}
-          checked={form.notificationsEnabled}
-          onChange={(value) => set('notificationsEnabled', value)}
-        />
-        <Toggle
-          label={t('settings.launchOnStartupLabel')}
-          description={t('settings.launchOnStartupDesc')}
-          checked={form.launchOnStartup}
-          onChange={(value) => set('launchOnStartup', value)}
-        />
-        <Field
-          label={t('settings.retentionLabel')}
-          hint={t('settings.retentionHint')}
-          error={errors.retainBackups}
-        >
-          <input
-            className="input"
-            type="number"
-            min={1}
-            step={1}
-            value={form.retainBackups}
-            onChange={(event) => set('retainBackups', event.target.value)}
-          />
-        </Field>
-      </Card>
+            <input
+              className="input mono"
+              type="text"
+              value={form.manifestUrl}
+              placeholder={OFFICIAL_CHANGELOG_URL}
+              onChange={(event) => set('manifestUrl', event.target.value)}
+            />
+          </Field>
+          <Field
+            label={t('settings.intervalLabel')}
+            hint={t('settings.intervalHint')}
+            error={errors.checkIntervalMinutes}
+          >
+            <input
+              className="input"
+              type="number"
+              min={0}
+              step={1}
+              value={form.checkIntervalMinutes}
+              onChange={(event) => set('checkIntervalMinutes', event.target.value)}
+            />
+          </Field>
+        </Card>
 
-      <Card>
-        <h2 className="card-title">{t('settings.about')}</h2>
-        <div className="callout callout-info">
-          <Info size={18} />
-          <div>
-            <p>
-              <strong>AuiUpdater</strong> {t('settings.aboutLine')}
-            </p>
-            <p className="muted">{t('settings.aboutPrivacy')}</p>
-            {isPreviewMode && <p className="muted">{t('settings.previewNotice')}</p>}
+        <Card>
+          <h2 className="card-title">{t('settings.preferences')}</h2>
+          <Field label={t('settings.languageLabel')} hint={t('settings.languageHint')}>
+            <select
+              className="input"
+              value={localePref}
+              onChange={(event) => {
+                const value = event.target.value as Locale | 'auto';
+                setLocalePref(value);
+                setLocale(value);
+              }}
+            >
+              <option value="auto">{t('settings.languageAuto')}</option>
+              <option value="en">English</option>
+              <option value="fr">Français</option>
+            </select>
+          </Field>
+          <Toggle
+            label={t('settings.notificationsLabel')}
+            description={t('settings.notificationsDesc')}
+            checked={form.notificationsEnabled}
+            onChange={(value) => set('notificationsEnabled', value)}
+          />
+          <Toggle
+            label={t('settings.launchOnStartupLabel')}
+            description={t('settings.launchOnStartupDesc')}
+            checked={form.launchOnStartup}
+            onChange={(value) => set('launchOnStartup', value)}
+          />
+          <Field
+            label={t('settings.retentionLabel')}
+            hint={t('settings.retentionHint')}
+            error={errors.retainBackups}
+          >
+            <input
+              className="input"
+              type="number"
+              min={1}
+              step={1}
+              value={form.retainBackups}
+              onChange={(event) => set('retainBackups', event.target.value)}
+            />
+          </Field>
+        </Card>
+
+        <Card className="settings-about">
+          <h2 className="card-title">{t('settings.about')}</h2>
+          <div className="callout callout-info">
+            <Info size={16} />
+            <div>
+              <p>
+                <strong>AuiUpdater</strong> {t('settings.aboutLine')}
+              </p>
+              <p className="muted">{t('settings.aboutPrivacy')}</p>
+              {isPreviewMode && <p className="muted">{t('settings.previewNotice')}</p>}
+            </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Rocket, TriangleAlert } from 'lucide-react';
+import { RefreshCw, TriangleAlert } from 'lucide-react';
 import type { AppUpdateInfo } from '../types';
 import {
   checkAppUpdate,
@@ -90,10 +90,11 @@ export function AppUpdateFooter() {
     }
   }, [t, toast]);
 
-  const percent =
+  const progressPercent =
     progress && progress.totalBytes && progress.totalBytes > 0
-      ? `${Math.min(100, Math.round((progress.downloadedBytes / progress.totalBytes) * 100))} %`
+      ? Math.min(100, Math.round((progress.downloadedBytes / progress.totalBytes) * 100))
       : null;
+  const percent = progressPercent !== null ? `${progressPercent} %` : null;
 
   const checkLabel = t('appUpdate.check');
 
@@ -131,7 +132,6 @@ export function AppUpdateFooter() {
             onClick={() => setConfirmOpen(true)}
             title={t('appUpdate.available', { version: update.version })}
           >
-            <Rocket size={11} />
             {update.version}
           </button>
         )}
@@ -143,8 +143,12 @@ export function AppUpdateFooter() {
           </span>
           <div className="progress-track">
             <div
-              className={percent ? 'progress-fill' : 'progress-fill indeterminate'}
-              style={percent ? { width: percent } : undefined}
+              className={progressPercent !== null ? 'progress-fill' : 'progress-fill indeterminate'}
+              style={
+                progressPercent !== null
+                  ? { transform: `scaleX(${progressPercent / 100})` }
+                  : undefined
+              }
             />
           </div>
         </div>
