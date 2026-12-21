@@ -6,6 +6,24 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-21
+
+### Added
+
+- Local Instrument Sans and IBM Plex Mono typography for a consistent offline interface.
+- A product-focused archive manifest with file details, version, SHA-256 and folder checks.
+- An accessible compact navigation menu for small screens.
+
+### Changed
+
+- Redesigned every view with a graphite and brass visual system, clearer spacing, quieter statuses and stronger contrast.
+- Improved Dashboard installation summaries, the Settings layout, backup tables and log filtering.
+- Refined English and French interface copy and removed seconds from displayed timestamps.
+
+### Fixed
+
+- Increased color contrast and replaced layout-animated progress indicators with transform-based motion.
+
 ## [0.5.0] - 2026-12-19
 
 ### Added
@@ -123,7 +141,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - First working version: dashboard, Retail/Forever install flow, settings,
   logs.
 
-[Unreleased]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v1.0.1...v1.1.0
 [0.5.0]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Minchaka27/AuiAutoUpdater/compare/v0.3.1...v0.4.0
