@@ -9,7 +9,7 @@ import {
 import type { BackupEntry, Settings, ViewId } from '../types';
 import { FLAVOR_LABELS } from '../types';
 import { listBackups, restoreBackup } from '../lib/tauri';
-import { errorMessage, formatBytes, formatDateTime, truncateMiddle } from '../lib/format';
+import { errorMessage, formatBytes, formatDateTime } from '../lib/format';
 import { useI18n } from '../i18n';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -158,11 +158,9 @@ export function BackupsView({ settings, settingsLoading, onNavigate }: BackupsVi
                 <thead>
                   <tr>
                     <th>{t('common.game')}</th>
-                    <th>{t('backups.colId')}</th>
                     <th>{t('backups.colCreatedAt')}</th>
                     <th>{t('common.version')}</th>
                     <th className="cell-number">{t('common.size')}</th>
-                    <th>{t('backups.colOriginFolder')}</th>
                     <th aria-label={t('common.actions')} />
                   </tr>
                 </thead>
@@ -174,15 +172,9 @@ export function BackupsView({ settings, settingsLoading, onNavigate }: BackupsVi
                           {FLAVOR_LABELS[backup.flavor]}
                         </Badge>
                       </td>
-                      <td className="mono cell-nowrap" title={backup.id}>
-                        {truncateMiddle(backup.id, 20)}
-                      </td>
                       <td className="cell-nowrap">{formatDateTime(backup.createdAt, locale)}</td>
                       <td className="mono cell-nowrap">{backup.version ?? '—'}</td>
                       <td className="cell-number">{formatBytes(backup.sizeBytes, locale)}</td>
-                      <td className="mono truncate cell-path" title={backup.gameDir}>
-                        {backup.gameDir}
-                      </td>
                       <td className="cell-actions">
                         <Button
                           size="sm"
@@ -219,7 +211,7 @@ export function BackupsView({ settings, settingsLoading, onNavigate }: BackupsVi
         {target && (
           <>
             <p>
-              {t('backups.confirmBodyA')} <span className="mono">{target.id}</span>{' '}
+              {t('backups.confirmBodyA')}{' '}
               {t('backups.confirmBodyB', {
                 flavor: FLAVOR_LABELS[target.flavor],
                 date: formatDateTime(target.createdAt, locale),
