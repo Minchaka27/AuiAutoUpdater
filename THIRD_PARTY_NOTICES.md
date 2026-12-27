@@ -2,7 +2,8 @@
 
 AuiUpdater notably uses the following projects, subject to their own licenses:
 
-- [Tauri](https://tauri.app/) and its plugins (dialog, notification, updater, single-instance) - Apache-2.0 or MIT depending on the components;
+- [Tauri](https://tauri.app/) and its plugins (dialog and updater) - Apache-2.0 or MIT depending on the components;
+- [tauri-winrt-notification](https://github.com/tauri-apps/winrt-notification) - MIT or Apache-2.0;
 - [React](https://react.dev/) - MIT;
 - [Vite](https://vite.dev/) - MIT;
 - [TypeScript](https://www.typescriptlang.org/) - Apache-2.0;

@@ -5,6 +5,8 @@ pub mod fsutil;
 pub mod installer;
 pub mod model;
 pub mod updates;
+#[cfg(windows)]
+mod windows_runtime;
 
 use crate::error::CoreResult;
 use model::*;
@@ -791,15 +793,25 @@ async fn last_update_check(
     .await
 }
 
-#[cfg(desktop)]
+#[cfg(windows)]
 fn send_notification(app: &AppHandle, title: &str, body: &str) {
-    use tauri_plugin_notification::NotificationExt;
-    if let Err(error) = app.notification().builder().title(title).body(body).show() {
-        eprintln!("Windows notification failed: {error}");
+    let app_id =
+        windows_runtime::toast_app_id(&app.config().identifier, tauri::is_dev()).to_string();
+    let title = title.to_string();
+    let body = body.to_string();
+    let spawn = std::thread::Builder::new()
+        .name("notification".into())
+        .spawn(move || {
+            if let Err(error) = windows_runtime::show_toast(&app_id, &title, &body) {
+                eprintln!("Windows notification failed: {error}");
+            }
+        });
+    if let Err(error) = spawn {
+        eprintln!("Unable to start the Windows notification thread: {error}");
     }
 }
 
-#[cfg(not(desktop))]
+#[cfg(not(windows))]
 fn send_notification(_app: &AppHandle, _title: &str, _body: &str) {}
 
 #[tauri::command]
@@ -1150,21 +1162,21 @@ fn show_main_window(app: &tauri::AppHandle) {
 
 pub fn run() {
     tauri::Builder::default()
-        // Single instance: a second launch focuses the existing window
-        // instead of running two instances, whose independent operation
-        // guards could otherwise interleave folder renames on the same game
-        // folders (and make each instance report the other's live staging
-        // folder as a crash leftover).
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            #[cfg(desktop)]
-            show_main_window(app);
-            #[cfg(not(desktop))]
-            let _ = app;
-        }))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
+            #[cfg(windows)]
+            {
+                match windows_runtime::InstanceGuard::acquire(app.handle())? {
+                    windows_runtime::InstanceGuard::Primary(instance) => {
+                        app.manage(instance);
+                    }
+                    windows_runtime::InstanceGuard::Secondary => {
+                        app.cleanup_before_exit();
+                        std::process::exit(0);
+                    }
+                }
+            }
             let config_dir = app.path().app_config_dir()?;
             let state = Arc::new(AppState::new(config_dir)?);
             // Shared behind an Arc so async commands can move a cheap clone
