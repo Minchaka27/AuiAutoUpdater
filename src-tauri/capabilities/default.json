@@ -8,7 +8,6 @@
     "core:window:allow-close",
     "core:window:allow-destroy",
     "dialog:default",
-    "notification:default",
     "updater:default"
   ]
 }
